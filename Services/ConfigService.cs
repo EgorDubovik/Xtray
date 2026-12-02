@@ -119,14 +119,8 @@ namespace Xtray.Services
             config.Appearance.BackgroundOpacity = Math.Clamp(config.Appearance.BackgroundOpacity, 0.50, 1.0);
             config.Appearance.ListMaxHeight = Math.Clamp(config.Appearance.ListMaxHeight, 220.0, 700.0);
             config.Appearance.WindowWidth = Math.Clamp(config.Appearance.WindowWidth, 560.0, 920.0);
-            config.Appearance.ListFontSize = Math.Clamp(
-                config.Appearance.ListFontSize <= 0 ? 14.5 : config.Appearance.ListFontSize,
-                11.0,
-                22.0);
-            config.Appearance.ListIconSize = Math.Clamp(
-                config.Appearance.ListIconSize <= 0 ? 32.0 : config.Appearance.ListIconSize,
-                20.0,
-                48.0);
+            double rawScale = config.Appearance.ListScalePercent <= 0 ? 100.0 : config.Appearance.ListScalePercent;
+            config.Appearance.ListScalePercent = Math.Clamp(Math.Round(rawScale / 10.0) * 10.0, 70.0, 150.0);
 
             config.Features ??= new FeaturesConfig();
 

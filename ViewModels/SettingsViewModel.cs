@@ -27,8 +27,7 @@ namespace Xtray.ViewModels
         private double _backgroundOpacityPercent;
         private double _listMaxHeight;
         private double _windowWidth;
-        private double _listFontSize;
-        private double _listIconSize;
+        private double _listScalePercent;
         private bool _enableWaveAnimation;
 
         private bool _indexAppsFolder;
@@ -59,8 +58,7 @@ namespace Xtray.ViewModels
                 BackgroundOpacity = _config.Appearance.BackgroundOpacity,
                 ListMaxHeight = _config.Appearance.ListMaxHeight,
                 WindowWidth = _config.Appearance.WindowWidth,
-                ListFontSize = _config.Appearance.ListFontSize,
-                ListIconSize = _config.Appearance.ListIconSize,
+                ListScalePercent = _config.Appearance.ListScalePercent,
                 EnableWaveAnimation = _config.Appearance.EnableWaveAnimation
             };
 
@@ -74,8 +72,7 @@ namespace Xtray.ViewModels
             _backgroundOpacityPercent = Math.Round(_config.Appearance.BackgroundOpacity * 100.0);
             _listMaxHeight = _config.Appearance.ListMaxHeight;
             _windowWidth = _config.Appearance.WindowWidth;
-            _listFontSize = _config.Appearance.ListFontSize;
-            _listIconSize = _config.Appearance.ListIconSize;
+            _listScalePercent = _config.Appearance.ListScalePercent;
             _enableWaveAnimation = _config.Appearance.EnableWaveAnimation;
 
             _indexAppsFolder = _config.Features.IndexAppsFolder;
@@ -86,7 +83,8 @@ namespace Xtray.ViewModels
             _customAppsFolder = _config.CustomAppsFolder;
 
             SelectAppearanceCommand = new RelayCommand(() => SelectedSectionIndex = 0);
-            SelectFeaturesCommand = new RelayCommand(() => SelectedSectionIndex = 1);
+            SelectHotkeysCommand = new RelayCommand(() => SelectedSectionIndex = 1);
+            SelectIndexingCommand = new RelayCommand(() => SelectedSectionIndex = 2);
             ResetAppearanceCommand = new RelayCommand(ResetAppearance);
             BrowseCustomFolderCommand = new RelayCommand(BrowseCustomFolder);
             ReindexNowCommand = new RelayCommand(ReindexNow);
@@ -97,7 +95,8 @@ namespace Xtray.ViewModels
         public event Action? RequestClose;
 
         public ICommand SelectAppearanceCommand { get; }
-        public ICommand SelectFeaturesCommand { get; }
+        public ICommand SelectHotkeysCommand { get; }
+        public ICommand SelectIndexingCommand { get; }
         public ICommand ResetAppearanceCommand { get; }
         public ICommand BrowseCustomFolderCommand { get; }
         public ICommand ReindexNowCommand { get; }
@@ -112,13 +111,15 @@ namespace Xtray.ViewModels
                 if (SetProperty(ref _selectedSectionIndex, value))
                 {
                     OnPropertyChanged(nameof(IsAppearanceSection));
-                    OnPropertyChanged(nameof(IsFeaturesSection));
+                    OnPropertyChanged(nameof(IsHotkeysSection));
+                    OnPropertyChanged(nameof(IsIndexingSection));
                 }
             }
         }
 
         public bool IsAppearanceSection => SelectedSectionIndex == 0;
-        public bool IsFeaturesSection => SelectedSectionIndex == 1;
+        public bool IsHotkeysSection => SelectedSectionIndex == 1;
+        public bool IsIndexingSection => SelectedSectionIndex == 2;
 
         public double WindowCornerRadius
         {
@@ -188,39 +189,22 @@ namespace Xtray.ViewModels
 
         public string WindowWidthText => $"{WindowWidth:0} px";
 
-        public double ListFontSize
+        public double ListScalePercent
         {
-            get => _listFontSize;
+            get => _listScalePercent;
             set
             {
-                double clamped = Math.Round(Math.Clamp(value, 11.0, 22.0) * 2.0) / 2.0;
-                if (SetProperty(ref _listFontSize, clamped))
+                double clamped = Math.Clamp(Math.Round(value / 10.0) * 10.0, 70.0, 150.0);
+                if (SetProperty(ref _listScalePercent, clamped))
                 {
-                    _config.Appearance.ListFontSize = clamped;
-                    OnPropertyChanged(nameof(ListFontSizeText));
+                    _config.Appearance.ListScalePercent = clamped;
+                    OnPropertyChanged(nameof(ListScaleText));
                     _onLiveAppearanceChanged();
                 }
             }
         }
 
-        public string ListFontSizeText => $"{ListFontSize:0.#} px";
-
-        public double ListIconSize
-        {
-            get => _listIconSize;
-            set
-            {
-                double clamped = Math.Round(Math.Clamp(value, 20.0, 48.0));
-                if (SetProperty(ref _listIconSize, clamped))
-                {
-                    _config.Appearance.ListIconSize = clamped;
-                    OnPropertyChanged(nameof(ListIconSizeText));
-                    _onLiveAppearanceChanged();
-                }
-            }
-        }
-
-        public string ListIconSizeText => $"{ListIconSize:0} px";
+        public string ListScaleText => $"{ListScalePercent:0}%";
 
         public bool EnableWaveAnimation
         {
@@ -282,8 +266,7 @@ namespace Xtray.ViewModels
             _config.Appearance.BackgroundOpacity = _initialAppearance.BackgroundOpacity;
             _config.Appearance.ListMaxHeight = _initialAppearance.ListMaxHeight;
             _config.Appearance.WindowWidth = _initialAppearance.WindowWidth;
-            _config.Appearance.ListFontSize = _initialAppearance.ListFontSize;
-            _config.Appearance.ListIconSize = _initialAppearance.ListIconSize;
+            _config.Appearance.ListScalePercent = _initialAppearance.ListScalePercent;
             _config.Appearance.EnableWaveAnimation = _initialAppearance.EnableWaveAnimation;
 
             _onLiveAppearanceChanged();
@@ -295,8 +278,7 @@ namespace Xtray.ViewModels
             BackgroundOpacityPercent = 95.0;
             ListMaxHeight = 420.0;
             WindowWidth = 708.0;
-            ListFontSize = 14.5;
-            ListIconSize = 32.0;
+            ListScalePercent = 100.0;
             EnableWaveAnimation = true;
         }
 

@@ -57,13 +57,15 @@ namespace Xtray.ViewModels
 
         public double ListMaxHeight => _config.Appearance.ListMaxHeight;
 
-        public double ListFontSize => _config.Appearance.ListFontSize;
+        private double ListScale => _config.Appearance.ListScalePercent / 100.0;
 
-        public double ListSubtitleFontSize => Math.Max(9.0, _config.Appearance.ListFontSize - 3.0);
+        public double ListFontSize => Math.Round(14.5 * ListScale * 2.0) / 2.0;
 
-        public double ListIconSize => _config.Appearance.ListIconSize;
+        public double ListSubtitleFontSize => Math.Round(11.5 * ListScale * 2.0) / 2.0;
 
-        public double SelectionIndicatorHeight => Math.Round(Math.Clamp(_config.Appearance.ListIconSize * 0.7, 16.0, 32.0));
+        public double ListIconSize => Math.Round(32.0 * ListScale);
+
+        public double SelectionIndicatorHeight => Math.Round(Math.Clamp(22.0 * ListScale, 16.0, 34.0));
 
         public CornerRadius WindowCornerRadius => new CornerRadius(_config.Appearance.WindowCornerRadius);
 

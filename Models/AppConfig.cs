@@ -25,8 +25,7 @@ namespace Xtray.Models
         public double BackgroundOpacity { get; set; } = 0.95;
         public double ListMaxHeight { get; set; } = 420.0;
         public double WindowWidth { get; set; } = 708.0;
-        public double ListFontSize { get; set; } = 14.5;
-        public double ListIconSize { get; set; } = 32.0;
+        public double ListScalePercent { get; set; } = 100.0;
         public bool EnableWaveAnimation { get; set; } = true;
     }
 

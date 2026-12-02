@@ -356,12 +356,25 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="Функции и индексация"
-                            Command="{Binding SelectFeaturesCommand}">
+                    <Button Content="Горячие клавиши"
+                            Command="{Binding SelectHotkeysCommand}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsFeaturesSection}" Value="True">
+                                    <DataTrigger Binding="{Binding IsHotkeysSection}" Value="True">
+                                        <Setter Property="Tag" Value="Active"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="Индексация и поиск"
+                            Command="{Binding SelectIndexingCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsIndexingSection}" Value="True">
                                         <Setter Property="Tag" Value="Active"/>
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -499,7 +512,7 @@
                             </Grid>
                         </Border>
 
-                        <!-- List font size -->
+                        <!-- Proportional list scale -->
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -507,49 +520,22 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid Grid.Row="0" Margin="0,0,0,6">
-                                    <TextBlock Text="Размер шрифта списка"
+                                    <TextBlock Text="Масштаб списка (шрифт и иконки)"
                                                FontSize="13.5"
                                                FontWeight="SemiBold"
                                                Foreground="#F3F3F3"/>
-                                    <TextBlock Text="{Binding ListFontSizeText}"
+                                    <TextBlock Text="{Binding ListScaleText}"
                                                HorizontalAlignment="Right"
                                                FontSize="12.5"
                                                Foreground="#60CDFF"/>
                                 </Grid>
                                 <Slider Grid.Row="1"
                                         Style="{StaticResource DarkSliderStyle}"
-                                        Minimum="11"
-                                        Maximum="22"
-                                        TickFrequency="0.5"
+                                        Minimum="70"
+                                        Maximum="150"
+                                        TickFrequency="10"
                                         IsSnapToTickEnabled="True"
-                                        Value="{Binding ListFontSize, Mode=TwoWay}"/>
-                            </Grid>
-                        </Border>
-
-                        <!-- List icon size -->
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid Grid.Row="0" Margin="0,0,0,6">
-                                    <TextBlock Text="Размер иконок списка"
-                                               FontSize="13.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="#F3F3F3"/>
-                                    <TextBlock Text="{Binding ListIconSizeText}"
-                                               HorizontalAlignment="Right"
-                                               FontSize="12.5"
-                                               Foreground="#60CDFF"/>
-                                </Grid>
-                                <Slider Grid.Row="1"
-                                        Style="{StaticResource DarkSliderStyle}"
-                                        Minimum="20"
-                                        Maximum="48"
-                                        TickFrequency="2"
-                                        IsSnapToTickEnabled="True"
-                                        Value="{Binding ListIconSize, Mode=TwoWay}"/>
+                                        Value="{Binding ListScalePercent, Mode=TwoWay}"/>
                             </Grid>
                         </Border>
 
@@ -584,15 +570,68 @@
                                 Command="{Binding ResetAppearanceCommand}"/>
                     </StackPanel>
 
-                    <!-- Features & Indexing Section -->
-                    <StackPanel Visibility="{Binding IsFeaturesSection, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Text="Функции и индексация"
+                    <!-- Hotkeys Section -->
+                    <StackPanel Visibility="{Binding IsHotkeysSection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Горячие клавиши"
                                    FontFamily="Segoe UI Variable Text, Segoe UI"
                                    FontSize="18"
                                    FontWeight="SemiBold"
                                    Foreground="#F3F3F3"
                                    Margin="0,0,0,4"/>
-                        <TextBlock Text="Управление источниками приложений, фильтрацией и горячими клавишами."
+                        <TextBlock Text="Глобальные комбинации клавиш для быстрого вызова лаунчера и инструментов."
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="12"
+                                   Foreground="#8A8A8A"
+                                   Margin="0,0,0,14"/>
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Хоткей лаунчера"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#F3F3F3"
+                                                   Margin="0,0,0,6"/>
+                                        <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                                 Text="{Binding LauncherHotkey, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Хоткей скриншота"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#F3F3F3"
+                                                   Margin="0,0,0,6"/>
+                                        <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                                 Text="{Binding ScreenshotHotkey, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="Поддерживаются модификаторы Alt, Ctrl, Shift, Win (например: Alt+Space, Ctrl+Shift+P)."
+                                           FontSize="11.5"
+                                           Foreground="#8A8A8A"
+                                           TextWrapping="Wrap"
+                                           Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Indexing & Search Section -->
+                    <StackPanel Visibility="{Binding IsIndexingSection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Индексация и поиск"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F3F3F3"
+                                   Margin="0,0,0,4"/>
+                        <TextBlock Text="Управление источниками приложений, фильтрацией и видимостью скрытых элементов."
                                    FontFamily="Segoe UI Variable Text, Segoe UI"
                                    FontSize="12"
                                    Foreground="#8A8A8A"
@@ -667,37 +706,6 @@
                                 <CheckBox Grid.Column="1"
                                           Style="{StaticResource ToggleSwitchStyle}"
                                           IsChecked="{Binding ShowHiddenInSearch, Mode=TwoWay}"/>
-                            </Grid>
-                        </Border>
-
-                        <!-- Hotkeys -->
-                        <Border Style="{StaticResource SettingsCardStyle}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="12"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Хоткей лаунчера"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="#F3F3F3"
-                                               Margin="0,0,0,6"/>
-                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
-                                             Text="{Binding LauncherHotkey, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Хоткей скриншота"
-                                               FontSize="12.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="#F3F3F3"
-                                               Margin="0,0,0,6"/>
-                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
-                                             Text="{Binding ScreenshotHotkey, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
                             </Grid>
                         </Border>
 
