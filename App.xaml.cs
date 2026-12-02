@@ -18,9 +18,12 @@ namespace Xtray
     public partial class App : Application
     {
         private Mutex? _singleInstanceMutex;
+        private ConfigService? _configService;
+        private AppConfig? _config;
         private HotkeyService? _hotkeyService;
         private TrayIconService? _trayIconService;
         private LauncherWindow? _launcherWindow;
+        private SettingsWindow? _settingsWindow;
         private MainViewModel? _mainViewModel;
         private ExecutionService? _executionService;
 
@@ -37,26 +40,27 @@ namespace Xtray
 
             RegisterGlobalExceptionHandlers();
 
-            var configService = new ConfigService();
-            AppConfig config = configService.LoadOrCreate();
+            _configService = new ConfigService();
+            _config = _configService.LoadOrCreate();
 
             var statsService = new StatsService();
             var iconService = new IconService();
             var searchEngine = new SearchEngineService(statsService);
             _executionService = new ExecutionService();
 
-            var indexerService = new AppIndexerService(config, iconService);
-            _mainViewModel = new MainViewModel(indexerService, searchEngine, statsService, _executionService, config);
+            var indexerService = new AppIndexerService(_config, iconService);
+            _mainViewModel = new MainViewModel(indexerService, searchEngine, statsService, _executionService, _config);
 
             _launcherWindow = new LauncherWindow(_mainViewModel);
 
             _trayIconService = new TrayIconService(
-                config.LauncherHotkey,
+                _config.LauncherHotkey,
                 onOpen: () => Dispatcher.BeginInvoke(new Action(() =>
                 {
                     _hotkeyService?.RetryPendingRegistrations();
                     _launcherWindow.ShowLauncher();
                 })),
+                onSettings: () => Dispatcher.BeginInvoke(new Action(OpenSettings)),
                 onReindex: () =>
                 {
                     _hotkeyService?.RetryPendingRegistrations();
@@ -64,13 +68,18 @@ namespace Xtray
                 },
                 onExit: ExitApplication);
 
+            _mainViewModel.RequestOpenSettings += () =>
+            {
+                Dispatcher.BeginInvoke(new Action(OpenSettings));
+            };
+
             _mainViewModel.RequestNotification += (title, message) =>
             {
                 Dispatcher.BeginInvoke(new Action(() => _trayIconService?.ShowNotification(title, message)));
             };
 
             _hotkeyService = new HotkeyService();
-            RegisterConfiguredHotkeys(config);
+            RegisterConfiguredHotkeys(_config);
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             _ = _mainViewModel.ReindexAsync();
@@ -213,8 +222,67 @@ namespace Xtray
             }
         }
 
+        private void OpenSettings()
+        {
+            if (_config is null || _configService is null || _mainViewModel is null)
+            {
+                return;
+            }
+
+            if (_settingsWindow is not null)
+            {
+                if (_settingsWindow.WindowState == WindowState.Minimized)
+                {
+                    _settingsWindow.WindowState = WindowState.Normal;
+                }
+
+                _settingsWindow.Activate();
+                return;
+            }
+
+            if (_launcherWindow is not null && _launcherWindow.IsVisible)
+            {
+                _launcherWindow.HideLauncher();
+            }
+
+            var settingsViewModel = new SettingsViewModel(
+                _config,
+                onLiveAppearanceChanged: () =>
+                {
+                    _mainViewModel.RefreshAppearance();
+                    _launcherWindow?.RefreshIndicatorPosition();
+                },
+                onSaved: (hotkeysChanged, reindexNeeded) =>
+                {
+                    _configService.Save(_config);
+                    _mainViewModel.RefreshAppearance();
+
+                    if (hotkeysChanged)
+                    {
+                        _hotkeyService?.UnregisterAll();
+                        RegisterConfiguredHotkeys(_config);
+                        _trayIconService?.UpdateHotkeyTooltip(_config.LauncherHotkey);
+                    }
+
+                    if (reindexNeeded)
+                    {
+                        _ = _mainViewModel.ReindexAsync(notifyUser: false);
+                    }
+                },
+                onReindexRequested: () =>
+                {
+                    _ = _mainViewModel.ReindexAsync(notifyUser: true);
+                });
+
+            _settingsWindow = new SettingsWindow(settingsViewModel);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+        }
+
         private void ExitApplication()
         {
+            _settingsWindow?.Close();
             _launcherWindow?.AllowShutdown();
             _launcherWindow?.Close();
             Shutdown();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using Xtray.Models;
 using Xtray.Services;
 
@@ -45,11 +46,72 @@ namespace Xtray.ViewModels
         }
 
         public event Action? RequestHide;
+        public event Action? RequestOpenSettings;
         public event Action<string, string>? RequestNotification;
 
         public ObservableCollection<SearchResultItem> Results { get; }
 
         public string HotkeyHint => _config.LauncherHotkey;
+
+        public double WindowWidth => _config.Appearance.WindowWidth;
+
+        public double ListMaxHeight => _config.Appearance.ListMaxHeight;
+
+        public CornerRadius WindowCornerRadius => new CornerRadius(_config.Appearance.WindowCornerRadius);
+
+        public CornerRadius FooterCornerRadius => new CornerRadius(
+            0,
+            0,
+            _config.Appearance.WindowCornerRadius,
+            _config.Appearance.WindowCornerRadius);
+
+        public CornerRadius ItemCornerRadius => new CornerRadius(Math.Min(_config.Appearance.WindowCornerRadius, 4.0));
+
+        public Brush CardBackgroundBrush
+        {
+            get
+            {
+                byte alpha = (byte)Math.Round(Math.Clamp(_config.Appearance.BackgroundOpacity, 0.50, 1.0) * 255.0);
+                var brush = new SolidColorBrush(Color.FromArgb(alpha, 30, 30, 30));
+                brush.Freeze();
+                return brush;
+            }
+        }
+
+        public Brush FooterBackgroundBrush
+        {
+            get
+            {
+                double footerOpacity = Math.Max(0.4, _config.Appearance.BackgroundOpacity * 0.85);
+                byte alpha = (byte)Math.Round(Math.Clamp(footerOpacity, 0.40, 1.0) * 255.0);
+                var brush = new SolidColorBrush(Color.FromArgb(alpha, 22, 22, 22));
+                brush.Freeze();
+                return brush;
+            }
+        }
+
+        public bool EnableWaveAnimation => _config.Appearance.EnableWaveAnimation;
+
+        public Thickness SelectionIndicatorMargin => EnableWaveAnimation
+            ? new Thickness(13, 0, 0, 0)
+            : new Thickness(10, 0, 0, 0);
+
+        public void OpenSettings() => RequestOpenSettings?.Invoke();
+
+        public void RefreshAppearance()
+        {
+            OnPropertyChanged(nameof(HotkeyHint));
+            OnPropertyChanged(nameof(WindowWidth));
+            OnPropertyChanged(nameof(ListMaxHeight));
+            OnPropertyChanged(nameof(WindowCornerRadius));
+            OnPropertyChanged(nameof(FooterCornerRadius));
+            OnPropertyChanged(nameof(ItemCornerRadius));
+            OnPropertyChanged(nameof(CardBackgroundBrush));
+            OnPropertyChanged(nameof(FooterBackgroundBrush));
+            OnPropertyChanged(nameof(EnableWaveAnimation));
+            OnPropertyChanged(nameof(SelectionIndicatorMargin));
+            RefreshResults();
+        }
 
         public string SearchText
         {
@@ -143,6 +205,14 @@ namespace Xtray.ViewModels
                 return;
             }
 
+            if (item.Entry.EntryType == AppEntryType.SystemAction &&
+                string.Equals(item.Entry.SystemActionKey, "xtray_settings", StringComparison.OrdinalIgnoreCase))
+            {
+                RequestHide?.Invoke();
+                RequestOpenSettings?.Invoke();
+                return;
+            }
+
             RequestHide?.Invoke();
             _statsService.RecordLaunch(item.Entry.Id);
 
@@ -211,7 +281,8 @@ namespace Xtray.ViewModels
             IReadOnlyList<SearchResultItem> matches = _searchEngine.Search(
                 SearchText,
                 _indexerService.Entries,
-                _config.MaxResults);
+                maxResults: null,
+                includeHiddenInSearch: _config.Features.ShowHiddenInSearch);
 
             Results.Clear();
             foreach (SearchResultItem item in matches)
@@ -245,9 +316,16 @@ namespace Xtray.ViewModels
             }
 
             int total = _indexerService.Entries.Count;
-            StatusText = string.IsNullOrWhiteSpace(SearchText)
-                ? $"Частые запуски • всего в индексе: {total}"
-                : $"Найдено: {Results.Count} из {total}";
+            if (string.IsNullOrWhiteSpace(SearchText))
+            {
+                StatusText = Results.Count == total
+                    ? $"Все приложения: {total}"
+                    : $"Показано: {Results.Count} из {total}";
+            }
+            else
+            {
+                StatusText = $"Найдено: {Results.Count} из {total}";
+            }
         }
 
         private void OnIndexUpdated(object? sender, EventArgs e)

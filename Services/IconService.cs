@@ -266,6 +266,12 @@ namespace Xtray.Services
                     pathData = "M9,11 L14,16 L9,21 M16,21 H23";
                     break;
 
+                case "xtray_settings":
+                    bgColor = Color.FromRgb(36, 44, 58);
+                    fgColor = Color.FromRgb(96, 205, 255);
+                    pathData = "M16,12.5 A3.5,3.5 0 1,0 16,19.5 A3.5,3.5 0 1,0 16,12.5 Z M16,8.5 V10.5 M16,21.5 V23.5 M8.5,16 H10.5 M21.5,16 H23.5 M10.7,10.7 L12.1,12.1 M19.9,19.9 L21.3,21.3 M21.3,10.7 L19.9,12.1 M12.1,19.9 L10.7,21.3";
+                    break;
+
                 default:
                     bgColor = Color.FromRgb(45, 45, 48);
                     fgColor = Color.FromRgb(180, 180, 190);

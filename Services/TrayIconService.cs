@@ -18,6 +18,7 @@ namespace Xtray.Services
         public TrayIconService(
             string launcherHotkey,
             Action onOpen,
+            Action onSettings,
             Action onReindex,
             Action onExit)
         {
@@ -30,6 +31,9 @@ namespace Xtray.Services
             };
             openItem.Click += (_, _) => onOpen();
 
+            var settingsItem = new Forms.ToolStripMenuItem("Настройки...");
+            settingsItem.Click += (_, _) => onSettings();
+
             var reindexItem = new Forms.ToolStripMenuItem("Переиндексировать приложения");
             reindexItem.Click += (_, _) => onReindex();
 
@@ -37,23 +41,15 @@ namespace Xtray.Services
             exitItem.Click += (_, _) => onExit();
 
             _contextMenu.Items.Add(openItem);
+            _contextMenu.Items.Add(settingsItem);
             _contextMenu.Items.Add(reindexItem);
             _contextMenu.Items.Add(new Forms.ToolStripSeparator());
             _contextMenu.Items.Add(exitItem);
 
-            string tooltip = string.IsNullOrWhiteSpace(launcherHotkey)
-                ? "Xtray — Лаунчер"
-                : $"Xtray — Лаунчер ({launcherHotkey})";
-
-            if (tooltip.Length > 63)
-            {
-                tooltip = tooltip.Substring(0, 63);
-            }
-
             _notifyIcon = new Forms.NotifyIcon
             {
                 Icon = _trayIcon,
-                Text = tooltip,
+                Text = BuildTooltip(launcherHotkey),
                 ContextMenuStrip = _contextMenu,
                 Visible = true
             };
@@ -65,6 +61,25 @@ namespace Xtray.Services
                     onOpen();
                 }
             };
+        }
+
+        public void UpdateHotkeyTooltip(string launcherHotkey)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _notifyIcon.Text = BuildTooltip(launcherHotkey);
+        }
+
+        private static string BuildTooltip(string launcherHotkey)
+        {
+            string tooltip = string.IsNullOrWhiteSpace(launcherHotkey)
+                ? "Xtray — Лаунчер"
+                : $"Xtray — Лаунчер ({launcherHotkey})";
+
+            return tooltip.Length > 63 ? tooltip.Substring(0, 63) : tooltip;
         }
 
         public void ShowNotification(string title, string message)

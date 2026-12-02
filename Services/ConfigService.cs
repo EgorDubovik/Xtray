@@ -91,7 +91,9 @@ namespace Xtray.Services
                 CustomAppsFolder = string.Empty,
                 AdditionalFolders = new List<string>(),
                 MaxResults = 7,
-                CustomCommands = new List<CustomCommandConfig>()
+                CustomCommands = new List<CustomCommandConfig>(),
+                Appearance = new AppearanceConfig(),
+                Features = new FeaturesConfig()
             };
         }
 
@@ -111,6 +113,14 @@ namespace Xtray.Services
             config.AdditionalFolders ??= new List<string>();
             config.CustomCommands ??= new List<CustomCommandConfig>();
             config.MaxResults = Math.Clamp(config.MaxResults <= 0 ? 7 : config.MaxResults, 1, 20);
+
+            config.Appearance ??= new AppearanceConfig();
+            config.Appearance.WindowCornerRadius = Math.Clamp(config.Appearance.WindowCornerRadius, 0.0, 20.0);
+            config.Appearance.BackgroundOpacity = Math.Clamp(config.Appearance.BackgroundOpacity, 0.50, 1.0);
+            config.Appearance.ListMaxHeight = Math.Clamp(config.Appearance.ListMaxHeight, 220.0, 700.0);
+            config.Appearance.WindowWidth = Math.Clamp(config.Appearance.WindowWidth, 560.0, 920.0);
+
+            config.Features ??= new FeaturesConfig();
 
             foreach (CustomCommandConfig cmd in config.CustomCommands)
             {

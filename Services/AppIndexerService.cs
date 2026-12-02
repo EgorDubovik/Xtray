@@ -71,6 +71,23 @@ namespace Xtray.Services
             " Readme"
         };
 
+        private static readonly string[] ExcludedAppsFolderAumidPrefixes =
+        {
+            // System32 / SysWOW64 / Windows Known Folder GUIDs
+            "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\",
+            "{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}\\",
+            "{F38BF404-1D43-42F2-9305-67DE0B28FC23}\\",
+
+            // Built-in Windows service UWP apps
+            "MicrosoftWindows.Client.CBS_",
+            "MicrosoftWindows.Client.CoreAI_",
+            "Microsoft.WindowsFeedbackHub_",
+            "Microsoft.GetHelp_",
+            "Microsoft.Getstarted_",
+            "MicrosoftCorporationII.QuickAssist_",
+            "Microsoft.SecHealthUI_"
+        };
+
         private readonly AppConfig _config;
         private readonly IconService _iconService;
         private readonly SemaphoreSlim _scanLock = new SemaphoreSlim(1, 1);
@@ -109,6 +126,7 @@ namespace Xtray.Services
             var results = new List<AppEntry>();
             var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seenNameTargetPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenAppNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             AddSystemActions(results, seenIds);
             AddCustomCommands(results, seenIds);
@@ -116,7 +134,12 @@ namespace Xtray.Services
             foreach ((string root, bool isStartMenu) in GetScanRoots())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                ScanDirectorySafe(root, isStartMenu, results, seenIds, seenNameTargetPairs, cancellationToken);
+                ScanDirectorySafe(root, isStartMenu, results, seenIds, seenNameTargetPairs, seenAppNames, cancellationToken);
+            }
+
+            if (_config.Features.IndexAppsFolder)
+            {
+                AddAppsFolderEntries(results, seenIds, seenAppNames, cancellationToken);
             }
 
             return results;
@@ -124,6 +147,13 @@ namespace Xtray.Services
 
         private void AddSystemActions(List<AppEntry> results, HashSet<string> seenIds)
         {
+            AddSystemAction(
+                results,
+                seenIds,
+                key: "xtray_settings",
+                name: "Настройки Xtray",
+                subtitle: "Настройки • Внешний вид, функции и индексация",
+                aliases: new[] { "settings", "config", "preferences", "настройки", "параметры", "оформление", "конфиг" });
             AddSystemAction(
                 results,
                 seenIds,
@@ -260,6 +290,8 @@ namespace Xtray.Services
                 }
             }
 
+            TryAddRoot(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), isStartMenu: true);
+            TryAddRoot(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), isStartMenu: true);
             TryAddRoot(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), isStartMenu: true);
             TryAddRoot(Environment.GetFolderPath(Environment.SpecialFolder.Programs), isStartMenu: true);
             TryAddRoot(_config.CustomAppsFolder, isStartMenu: false);
@@ -281,6 +313,7 @@ namespace Xtray.Services
             List<AppEntry> results,
             HashSet<string> seenIds,
             HashSet<string> seenNameTargetPairs,
+            HashSet<string> seenAppNames,
             CancellationToken cancellationToken)
         {
             var pending = new Stack<string>();
@@ -364,7 +397,7 @@ namespace Xtray.Services
                         continue;
                     }
 
-                    AppEntry? entry = TryCreateAppEntry(filePath, isShortcut, isStartMenu, seenIds, seenNameTargetPairs);
+                    AppEntry? entry = TryCreateAppEntry(filePath, isShortcut, isStartMenu, seenIds, seenNameTargetPairs, seenAppNames);
                     if (entry is not null)
                     {
                         results.Add(entry);
@@ -378,7 +411,8 @@ namespace Xtray.Services
             bool isShortcut,
             bool isFromStartMenu,
             HashSet<string> seenIds,
-            HashSet<string> seenNameTargetPairs)
+            HashSet<string> seenNameTargetPairs,
+            HashSet<string> seenAppNames)
         {
             try
             {
@@ -411,6 +445,8 @@ namespace Xtray.Services
                         return null;
                     }
                 }
+
+                seenAppNames.Add(name);
 
                 string subtitle = !string.IsNullOrWhiteSpace(resolvedTarget)
                     ? resolvedTarget
@@ -450,6 +486,83 @@ namespace Xtray.Services
             {
                 return null;
             }
+        }
+
+        private void AddAppsFolderEntries(
+            List<AppEntry> results,
+            HashSet<string> seenIds,
+            HashSet<string> seenAppNames,
+            CancellationToken cancellationToken)
+        {
+            IReadOnlyList<AppsFolderItem> items = AppsFolderEnumerator.Enumerate(cancellationToken);
+            foreach (AppsFolderItem item in items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrWhiteSpace(item.Aumid))
+                {
+                    continue;
+                }
+
+                if (seenAppNames.Contains(item.Name))
+                {
+                    continue;
+                }
+
+                if (item.Aumid.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    item.Aumid.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (_config.Features.FilterSystemUtilities && IsExcludedAppsFolderAumid(item.Aumid))
+                {
+                    continue;
+                }
+
+                string aumidExt = Path.GetExtension(item.Aumid);
+                if (!string.IsNullOrEmpty(aumidExt) && ExcludedTargetExtensions.Contains(aumidExt))
+                {
+                    continue;
+                }
+
+                if (IsExcludedSystemOrNoiseEntry(item.Name, resolvedTarget: null, isFromStartMenu: true))
+                {
+                    continue;
+                }
+
+                string id = $"appsfolder:{item.Aumid.ToLowerInvariant()}";
+                if (!seenIds.Add(id))
+                {
+                    continue;
+                }
+
+                seenAppNames.Add(item.Name);
+
+                results.Add(new AppEntry
+                {
+                    Id = id,
+                    Name = item.Name,
+                    Subtitle = item.Aumid.Contains('!') ? "Приложение Windows" : item.Aumid,
+                    ExecutablePath = "explorer.exe",
+                    Arguments = $"\"shell:AppsFolder\\{item.Aumid}\"",
+                    EntryType = AppEntryType.Application,
+                    Icon = item.Icon ?? _iconService.CreateSystemActionIcon("default_app")
+                });
+            }
+        }
+
+        private static bool IsExcludedAppsFolderAumid(string aumid)
+        {
+            foreach (string prefix in ExcludedAppsFolderAumidPrefixes)
+            {
+                if (aumid.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsExcludedSystemOrNoiseEntry(string name, string? resolvedTarget, bool isFromStartMenu)

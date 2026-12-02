@@ -1,0 +1,704 @@
+<Window x:Class="Xtray.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:Xtray.Converters"
+        Title="Настройки Xtray"
+        Width="640"
+        Height="520"
+        MinWidth="580"
+        MinHeight="460"
+        Background="#1E1E1E"
+        Foreground="#F3F3F3"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="SettingsWindow_PreviewKeyDown"
+        Closing="SettingsWindow_Closing">
+
+    <Window.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+
+        <!-- Dark scrollbar -->
+        <Style x:Key="SettingsScrollThumbStyle" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBorder" Background="#4A4A4A" CornerRadius="2.5" Margin="2,0"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="#686868"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb Style="{StaticResource SettingsScrollThumbStyle}"/>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sidebar nav button -->
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Foreground" Value="#CCCCCC"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NavBg"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="ActiveBar"
+                                        Grid.Column="0"
+                                        Width="3"
+                                        Height="16"
+                                        CornerRadius="1.5"
+                                        Background="#60CDFF"
+                                        Visibility="Collapsed"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Left"/>
+                                <ContentPresenter Grid.Column="1"
+                                                  Margin="6,0,0,0"
+                                                  VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBg" Property="Background" Value="#262626"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="NavBg" Property="Background" Value="#2D333B"/>
+                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Card container -->
+        <Style x:Key="SettingsCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="#252526"/>
+            <Setter Property="BorderBrush" Value="#323234"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+
+        <!-- Accent slider -->
+        <Style x:Key="DarkSliderStyle" TargetType="Slider">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <Border Height="4"
+                                    CornerRadius="2"
+                                    Background="#3C3C3E"
+                                    VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2" Background="#60CDFF"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" IsTabStop="False" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" Background="Transparent"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="14" Cursor="Hand">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbCircle"
+                                                        CornerRadius="7"
+                                                        Background="#60CDFF"
+                                                        BorderBrush="#1E1E1E"
+                                                        BorderThickness="2"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbCircle" Property="Background" Value="#8AD9FF"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ToggleSwitch-like CheckBox -->
+        <Style x:Key="ToggleSwitchStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F3F3F3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Border x:Name="SwitchTrack"
+                                    Width="40"
+                                    Height="20"
+                                    CornerRadius="10"
+                                    Background="#3A3A3D"
+                                    BorderBrush="#555558"
+                                    BorderThickness="1">
+                                <Border x:Name="SwitchKnob"
+                                        Width="14"
+                                        Height="14"
+                                        CornerRadius="7"
+                                        Background="#CCCCCC"
+                                        HorizontalAlignment="Left"
+                                        Margin="2,0,0,0"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="SwitchTrack" Property="Background" Value="#60CDFF"/>
+                                <Setter TargetName="SwitchTrack" Property="BorderBrush" Value="#60CDFF"/>
+                                <Setter TargetName="SwitchKnob" Property="Background" Value="#141414"/>
+                                <Setter TargetName="SwitchKnob" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="SwitchKnob" Property="Margin" Value="0,0,2,0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary button -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Foreground" Value="#F3F3F3"/>
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="BorderBrush" Value="#3E3E42"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#38383C"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#242426"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary accent button -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Foreground" Value="#111111"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="#60CDFF"/>
+            <Setter Property="BorderBrush" Value="#60CDFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#7BD6FF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#4BB8EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Dark TextBox -->
+        <Style x:Key="DarkTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#F3F3F3"/>
+            <Setter Property="Background" Value="#1B1B1C"/>
+            <Setter Property="BorderBrush" Value="#3C3C40"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CaretBrush" Value="#60CDFF"/>
+            <Setter Property="SelectionBrush" Value="#60CDFF"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="BoxBorder"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="BoxBorder" Property="BorderBrush" Value="#60CDFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="195"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar -->
+            <Border Grid.Column="0"
+                    Background="#161616"
+                    BorderBrush="#2A2A2A"
+                    BorderThickness="0,0,1,0"
+                    Padding="12,16">
+                <StackPanel>
+                    <TextBlock Text="Xtray"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Foreground="#F3F3F3"
+                               Margin="8,0,0,2"/>
+                    <TextBlock Text="Настройки"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                               FontSize="11.5"
+                               Foreground="#7A7A7A"
+                               Margin="8,0,0,16"/>
+
+                    <Button Content="Внешний вид"
+                            Command="{Binding SelectAppearanceCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAppearanceSection}" Value="True">
+                                        <Setter Property="Tag" Value="Active"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="Функции и индексация"
+                            Command="{Binding SelectFeaturesCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsFeaturesSection}" Value="True">
+                                        <Setter Property="Tag" Value="Active"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Content area -->
+            <ScrollViewer Grid.Column="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="20,18">
+                <StackPanel>
+                    <!-- Appearance Section -->
+                    <StackPanel Visibility="{Binding IsAppearanceSection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Внешний вид"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F3F3F3"
+                                   Margin="0,0,0,4"/>
+                        <TextBlock Text="Изменения сразу применяются к окну лаунчера."
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="12"
+                                   Foreground="#8A8A8A"
+                                   Margin="0,0,0,14"/>
+
+                        <!-- Corner radius -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Скругление краёв окна"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding WindowCornerRadiusText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="0"
+                                        Maximum="20"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding WindowCornerRadius, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Background opacity -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Непрозрачность фона"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding BackgroundOpacityText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="50"
+                                        Maximum="100"
+                                        TickFrequency="1"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- List max height -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Максимальная высота списка"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding ListMaxHeightText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="220"
+                                        Maximum="700"
+                                        TickFrequency="10"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding ListMaxHeight, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Window width -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Ширина окна лаунчера"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding WindowWidthText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="560"
+                                        Maximum="920"
+                                        TickFrequency="4"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding WindowWidth, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Wave animation -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Анимация волны при переключении"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="Плавное скольжение бирюзовой полосы и сдвиг выбранного пункта вправо."
+                                               FontSize="11.5"
+                                               Foreground="#8A8A8A"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding EnableWaveAnimation, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <Button Content="Сбросить оформление"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,4,0,0"
+                                Command="{Binding ResetAppearanceCommand}"/>
+                    </StackPanel>
+
+                    <!-- Features & Indexing Section -->
+                    <StackPanel Visibility="{Binding IsFeaturesSection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Функции и индексация"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F3F3F3"
+                                   Margin="0,0,0,4"/>
+                        <TextBlock Text="Управление источниками приложений, фильтрацией и горячими клавишами."
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="12"
+                                   Foreground="#8A8A8A"
+                                   Margin="0,0,0,14"/>
+
+                        <!-- Index AppsFolder -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Индексировать UWP / Store приложения"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="Сканировать shell:AppsFolder для поиска приложений Microsoft Store и современных пакетов."
+                                               FontSize="11.5"
+                                               Foreground="#8A8A8A"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding IndexAppsFolder, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Filter system utilities -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Фильтровать системные утилиты Windows"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="Скрывать системные утилиты System32/Windows и служебные UWP-компоненты."
+                                               FontSize="11.5"
+                                               Foreground="#8A8A8A"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding FilterSystemUtilities, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Show hidden in search -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Показывать скрытые приложения при поиске"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="Если выключено, убранные из списка по умолчанию программы не появятся и при вводе запроса."
+                                               FontSize="11.5"
+                                               Foreground="#8A8A8A"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding ShowHiddenInSearch, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Hotkeys -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Хоткей лаунчера"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"
+                                               Margin="0,0,0,6"/>
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                             Text="{Binding LauncherHotkey, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Хоткей скриншота"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"
+                                               Margin="0,0,0,6"/>
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                             Text="{Binding ScreenshotHotkey, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Custom folder -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Пользовательская папка приложений"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#F3F3F3"
+                                           Margin="0,0,0,6"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0"
+                                             Style="{StaticResource DarkTextBoxStyle}"
+                                             Text="{Binding CustomAppsFolder, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Button Grid.Column="2"
+                                            Content="Обзор..."
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding BrowseCustomFolderCommand}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Content="Переиндексировать сейчас"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                HorizontalAlignment="Left"
+                                Margin="0,4,0,0"
+                                Command="{Binding ReindexNowCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="1"
+                Background="#161616"
+                BorderBrush="#2A2A2A"
+                BorderThickness="0,1,0,0"
+                Padding="20,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Отмена"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        MinWidth="90"
+                        Margin="0,0,8,0"
+                        Command="{Binding CancelCommand}"/>
+                <Button Content="Сохранить"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        MinWidth="104"
+                        Command="{Binding SaveCommand}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

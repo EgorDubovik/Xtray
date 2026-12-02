@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:Xtray.Converters"
         Title="Xtray"
-        Width="708"
+        Width="{Binding WindowWidth}"
         SizeToContent="Height"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -26,7 +26,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border Background="#444444" CornerRadius="3" Margin="2,0"/>
+                        <Border x:Name="ThumbBorder" Background="#4A4A4A" CornerRadius="2.5" Margin="2,0"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="#686868"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="#808080"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -34,7 +42,8 @@
 
         <Style TargetType="ScrollBar">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Width" Value="8"/>
+            <Setter Property="Width" Value="10"/>
+            <Setter Property="Margin" Value="2,4,0,4"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -61,25 +70,14 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="ItemBorder"
-                                CornerRadius="8"
+                                CornerRadius="{Binding DataContext.ItemCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"
                                 Background="Transparent"
-                                Padding="10,8">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="4"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="SelectionBar"
-                                        Grid.Column="0"
-                                        Width="3"
-                                        Height="22"
-                                        CornerRadius="1.5"
-                                        Background="#60CDFF"
-                                        Visibility="Collapsed"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Left"/>
-                                <ContentPresenter Grid.Column="1" Margin="6,0,0,0"/>
-                            </Grid>
+                                Padding="8,8,10,8">
+                            <ContentPresenter x:Name="ItemContent" RenderTransformOrigin="0,0.5">
+                                <ContentPresenter.RenderTransform>
+                                    <TranslateTransform x:Name="ContentShift" X="0"/>
+                                </ContentPresenter.RenderTransform>
+                            </ContentPresenter>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -87,8 +85,41 @@
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="ItemBorder" Property="Background" Value="#2D333B"/>
-                                <Setter TargetName="SelectionBar" Property="Visibility" Value="Visible"/>
                             </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding DataContext.EnableWaveAnimation, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <MultiDataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ContentShift"
+                                                             Storyboard.TargetProperty="X"
+                                                             To="10"
+                                                             Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiDataTrigger.EnterActions>
+                                <MultiDataTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ContentShift"
+                                                             Storyboard.TargetProperty="X"
+                                                             To="0"
+                                                             Duration="0:0:0.16">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut"/>
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </MultiDataTrigger.ExitActions>
+                            </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -109,7 +140,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="BtnBg"
-                                CornerRadius="6"
+                                CornerRadius="4"
                                 Background="Transparent">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -141,8 +172,8 @@
     </Window.Resources>
 
     <Border Margin="24"
-            CornerRadius="14"
-            Background="#F21E1E1E"
+            CornerRadius="{Binding WindowCornerRadius}"
+            Background="{Binding CardBackgroundBrush}"
             BorderBrush="#333333"
             BorderThickness="1"
             SnapsToDevicePixels="True">
@@ -160,6 +191,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
@@ -215,7 +247,7 @@
                 <Border Grid.Column="2"
                         Margin="12,0,0,0"
                         Padding="8,4"
-                        CornerRadius="6"
+                        CornerRadius="4"
                         Background="#282828"
                         BorderBrush="#363636"
                         BorderThickness="1"
@@ -225,6 +257,44 @@
                                FontSize="11"
                                Foreground="#8E8E8E"/>
                 </Border>
+
+                <!-- Settings button -->
+                <Button x:Name="SettingsButton"
+                        Grid.Column="3"
+                        Width="28"
+                        Height="28"
+                        Margin="8,0,0,0"
+                        Focusable="False"
+                        Cursor="Hand"
+                        ToolTip="Настройки Xtray"
+                        Click="SettingsButton_Click"
+                        VerticalAlignment="Center">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="GearBg"
+                                    CornerRadius="4"
+                                    Background="Transparent">
+                                <Path x:Name="GearIcon"
+                                      Width="14"
+                                      Height="14"
+                                      Stretch="Uniform"
+                                      Stroke="#8E8E8E"
+                                      StrokeThickness="1.7"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      Data="M12,9 A3,3 0 1,0 12,15 A3,3 0 1,0 12,9 Z M12,4.5 V6.3 M12,17.7 V19.5 M4.5,12 H6.3 M17.7,12 H19.5 M6.7,6.7 L8,8 M16,16 L17.3,17.3 M17.3,6.7 L16,8 M8,16 L6.7,17.3"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="GearBg" Property="Background" Value="#2D2D2D"/>
+                                    <Setter TargetName="GearIcon" Property="Stroke" Value="#60CDFF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
             </Grid>
 
             <!-- Divider -->
@@ -233,20 +303,27 @@
                     Visibility="{Binding ShowDivider, Converter={StaticResource BoolToVisibility}}"/>
 
             <!-- Results list -->
-            <ListBox x:Name="ResultsList"
-                     ItemsSource="{Binding Results}"
-                     SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
-                     SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
-                     ItemContainerStyle="{StaticResource ResultItemStyle}"
-                     Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}"
-                     Focusable="False"
-                     MaxHeight="420"
-                     Padding="8,6"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     VirtualizingPanel.ScrollUnit="Pixel">
+            <Grid x:Name="ResultsContainer"
+                  Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}"
+                  ClipToBounds="True">
+                <ListBox x:Name="ResultsList"
+                         ItemsSource="{Binding Results}"
+                         SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                         SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
+                         ItemContainerStyle="{StaticResource ResultItemStyle}"
+                         SelectionChanged="ResultsList_SelectionChanged"
+                         Loaded="ResultsList_Loaded"
+                         Focusable="False"
+                         MaxHeight="{Binding ListMaxHeight}"
+                         Padding="8,6"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.CanContentScroll="True"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <Grid>
@@ -284,7 +361,7 @@
                             <Border Grid.Column="2"
                                     Margin="6,0,2,0"
                                     Padding="7,3"
-                                    CornerRadius="5"
+                                    CornerRadius="4"
                                     Background="#252526"
                                     BorderBrush="#353538"
                                     BorderThickness="1"
@@ -337,7 +414,26 @@
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
-            </ListBox>
+                </ListBox>
+
+                <Border x:Name="SelectionIndicator"
+                        Width="3"
+                        Height="22"
+                        CornerRadius="1.5"
+                        Background="#60CDFF"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="{Binding SelectionIndicatorMargin}"
+                        IsHitTestVisible="False"
+                        Opacity="0">
+                    <Border.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="IndicatorScale" ScaleY="1" CenterY="11"/>
+                            <TranslateTransform x:Name="IndicatorTranslate" Y="0"/>
+                        </TransformGroup>
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
 
             <!-- Empty state -->
             <TextBlock Text="Ничего не найдено"
@@ -349,10 +445,10 @@
                        Padding="0,20,0,20"/>
 
             <!-- Footer status bar -->
-            <Border Background="#CC161616"
+            <Border Background="{Binding FooterBackgroundBrush}"
                     BorderBrush="#2A2A2A"
                     BorderThickness="0,1,0,0"
-                    CornerRadius="0,0,14,14"
+                    CornerRadius="{Binding FooterCornerRadius}"
                     Padding="18,8">
                 <Grid>
                     <Grid.ColumnDefinitions>

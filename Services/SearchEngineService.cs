@@ -30,9 +30,13 @@ namespace Xtray.Services
             _statsService = statsService;
         }
 
-        public IReadOnlyList<SearchResultItem> Search(string? query, IReadOnlyList<AppEntry> entries, int maxResults = 7)
+        public IReadOnlyList<SearchResultItem> Search(
+            string? query,
+            IReadOnlyList<AppEntry> entries,
+            int? maxResults = null,
+            bool includeHiddenInSearch = true)
         {
-            if (entries is null || entries.Count == 0 || maxResults <= 0)
+            if (entries is null || entries.Count == 0 || maxResults is <= 0)
             {
                 return Array.Empty<SearchResultItem>();
             }
@@ -78,23 +82,33 @@ namespace Xtray.Services
                 DateTime? lastUsed = stat?.LastUsed;
                 bool isHidden = stat?.IsHidden ?? false;
 
+                if (!includeHiddenInSearch && isHidden)
+                {
+                    continue;
+                }
+
                 double usageBonus = ComputeUsageBonus(launchCount, lastUsed, now);
                 double totalScore = bestMatchScore + usageBonus;
 
                 matches.Add(new SearchResultItem(entry, totalScore, launchCount, lastUsed, isHidden));
             }
 
-            return matches
+            IEnumerable<SearchResultItem> ordered = matches
                 .OrderByDescending(m => m.Score)
                 .ThenByDescending(m => m.LaunchCount)
-                .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Take(maxResults)
-                .ToList();
+                .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase);
+
+            if (maxResults.HasValue)
+            {
+                ordered = ordered.Take(maxResults.Value);
+            }
+
+            return ordered.ToList();
         }
 
-        private IReadOnlyList<SearchResultItem> GetTopUsedEntries(IReadOnlyList<AppEntry> entries, int maxResults)
+        private IReadOnlyList<SearchResultItem> GetTopUsedEntries(IReadOnlyList<AppEntry> entries, int? maxResults)
         {
-            return entries
+            IEnumerable<SearchResultItem> ordered = entries
                 .Select(entry => (Entry: entry, Stat: _statsService.GetStat(entry.Id)))
                 .Where(x => x.Stat?.IsHidden != true)
                 .Select(x =>
@@ -106,9 +120,14 @@ namespace Xtray.Services
                 .OrderByDescending(item => item.LaunchCount)
                 .ThenByDescending(item => item.LastUsed ?? DateTime.MinValue)
                 .ThenBy(item => item.Entry.EntryType == AppEntryType.Application ? 0 : 1)
-                .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Take(maxResults)
-                .ToList();
+                .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+
+            if (maxResults.HasValue)
+            {
+                ordered = ordered.Take(maxResults.Value);
+            }
+
+            return ordered.ToList();
         }
 
         private static double ScoreEntry(AppEntry entry, List<(string Text, double WeightMultiplier)> queryVariants)

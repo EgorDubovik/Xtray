@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Xtray.Models;
 using Xtray.Native;
@@ -24,6 +25,8 @@ namespace Xtray.Views
         private readonly DispatcherTimer _showingGuardTimer;
         private bool _isShowing;
         private bool _allowClose;
+        private bool _hasIndicatorPosition;
+        private double _lastIndicatorY;
 
         public LauncherWindow(MainViewModel viewModel)
         {
@@ -32,6 +35,7 @@ namespace Xtray.Views
             DataContext = _viewModel;
 
             _viewModel.RequestHide += HideLauncher;
+            ResultsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(ResultsList_ScrollChanged));
 
             _showingGuardTimer = new DispatcherTimer
             {
@@ -72,6 +76,7 @@ namespace Xtray.Views
                 }
             }
 
+            _hasIndicatorPosition = false;
             _viewModel.ResetSearch();
             PositionOnActiveScreen();
 
@@ -79,6 +84,9 @@ namespace Xtray.Views
             {
                 Show();
             }
+
+            ScrollSelectedIntoView();
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: false)));
 
             if (WindowState == WindowState.Minimized)
             {
@@ -109,6 +117,8 @@ namespace Xtray.Views
         {
             _showingGuardTimer.Stop();
             _isShowing = false;
+            _hasIndicatorPosition = false;
+            SelectionIndicator.Opacity = 0;
 
             if (IsVisible)
             {
@@ -259,6 +269,89 @@ namespace Xtray.Views
             }
         }
 
+        private void ResultsList_Loaded(object sender, RoutedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: false)));
+        }
+
+        private void ResultsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: true)));
+        }
+
+        private void ResultsList_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            UpdateSelectionIndicator(animate: false);
+        }
+
+        public void RefreshIndicatorPosition()
+        {
+            UpdateSelectionIndicator(animate: false);
+        }
+
+        private void UpdateSelectionIndicator(bool animate)
+        {
+            if (!IsVisible || ResultsList.SelectedIndex < 0 || ResultsList.Items.Count == 0)
+            {
+                SelectionIndicator.Opacity = 0;
+                _hasIndicatorPosition = false;
+                return;
+            }
+
+            if (ResultsList.ItemContainerGenerator.ContainerFromIndex(ResultsList.SelectedIndex) is not ListBoxItem container ||
+                !container.IsVisible ||
+                container.ActualHeight <= 0)
+            {
+                SelectionIndicator.Opacity = 0;
+                return;
+            }
+
+            Point topLeft = container.TranslatePoint(new Point(0, 0), ResultsContainer);
+            if (topLeft.Y + container.ActualHeight <= 0 || topLeft.Y >= ResultsContainer.ActualHeight)
+            {
+                SelectionIndicator.Opacity = 0;
+                return;
+            }
+
+            double targetY = topLeft.Y + (container.ActualHeight - SelectionIndicator.Height) / 2.0;
+            SelectionIndicator.Opacity = 1;
+
+            bool shouldAnimate = animate && _hasIndicatorPosition && _viewModel.EnableWaveAnimation;
+            if (shouldAnimate)
+            {
+                var moveAnim = new DoubleAnimation(targetY, TimeSpan.FromMilliseconds(180))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                IndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, moveAnim);
+
+                if (Math.Abs(targetY - _lastIndicatorY) > 4.0)
+                {
+                    var stretchAnim = new DoubleAnimationUsingKeyFrames();
+                    stretchAnim.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+                    stretchAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.35, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(75)))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    });
+                    stretchAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180)))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                    });
+                    IndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, stretchAnim);
+                }
+            }
+            else
+            {
+                IndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+                IndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                IndicatorTranslate.Y = targetY;
+                IndicatorScale.ScaleY = 1.0;
+            }
+
+            _hasIndicatorPosition = true;
+            _lastIndicatorY = targetY;
+        }
+
         private void ResultItem_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
             if (IsInsideButton(e.OriginalSource as DependencyObject))
@@ -281,6 +374,12 @@ namespace Xtray.Views
                 _viewModel.ToggleHideItem(result);
                 FocusSearchInput();
             }
+        }
+
+        private void SettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _viewModel.OpenSettings();
         }
 
         private static bool IsInsideButton(DependencyObject? source)
