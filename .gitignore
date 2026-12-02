@@ -1,0 +1,28 @@
+# Build outputs
+bin/
+obj/
+publish/
+dist/
+TestResults/
+
+# IDE & editor files
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Runtime user data & logs
+config.json
+config.json.tmp
+usage_stats.json
+usage_stats.json.tmp
+xtray_error.log
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
