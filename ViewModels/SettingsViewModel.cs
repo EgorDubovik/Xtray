@@ -27,6 +27,8 @@ namespace Xtray.ViewModels
         private double _backgroundOpacityPercent;
         private double _listMaxHeight;
         private double _windowWidth;
+        private double _listFontSize;
+        private double _listIconSize;
         private bool _enableWaveAnimation;
 
         private bool _indexAppsFolder;
@@ -57,6 +59,8 @@ namespace Xtray.ViewModels
                 BackgroundOpacity = _config.Appearance.BackgroundOpacity,
                 ListMaxHeight = _config.Appearance.ListMaxHeight,
                 WindowWidth = _config.Appearance.WindowWidth,
+                ListFontSize = _config.Appearance.ListFontSize,
+                ListIconSize = _config.Appearance.ListIconSize,
                 EnableWaveAnimation = _config.Appearance.EnableWaveAnimation
             };
 
@@ -70,6 +74,8 @@ namespace Xtray.ViewModels
             _backgroundOpacityPercent = Math.Round(_config.Appearance.BackgroundOpacity * 100.0);
             _listMaxHeight = _config.Appearance.ListMaxHeight;
             _windowWidth = _config.Appearance.WindowWidth;
+            _listFontSize = _config.Appearance.ListFontSize;
+            _listIconSize = _config.Appearance.ListIconSize;
             _enableWaveAnimation = _config.Appearance.EnableWaveAnimation;
 
             _indexAppsFolder = _config.Features.IndexAppsFolder;
@@ -182,6 +188,40 @@ namespace Xtray.ViewModels
 
         public string WindowWidthText => $"{WindowWidth:0} px";
 
+        public double ListFontSize
+        {
+            get => _listFontSize;
+            set
+            {
+                double clamped = Math.Round(Math.Clamp(value, 11.0, 22.0) * 2.0) / 2.0;
+                if (SetProperty(ref _listFontSize, clamped))
+                {
+                    _config.Appearance.ListFontSize = clamped;
+                    OnPropertyChanged(nameof(ListFontSizeText));
+                    _onLiveAppearanceChanged();
+                }
+            }
+        }
+
+        public string ListFontSizeText => $"{ListFontSize:0.#} px";
+
+        public double ListIconSize
+        {
+            get => _listIconSize;
+            set
+            {
+                double clamped = Math.Round(Math.Clamp(value, 20.0, 48.0));
+                if (SetProperty(ref _listIconSize, clamped))
+                {
+                    _config.Appearance.ListIconSize = clamped;
+                    OnPropertyChanged(nameof(ListIconSizeText));
+                    _onLiveAppearanceChanged();
+                }
+            }
+        }
+
+        public string ListIconSizeText => $"{ListIconSize:0} px";
+
         public bool EnableWaveAnimation
         {
             get => _enableWaveAnimation;
@@ -242,6 +282,8 @@ namespace Xtray.ViewModels
             _config.Appearance.BackgroundOpacity = _initialAppearance.BackgroundOpacity;
             _config.Appearance.ListMaxHeight = _initialAppearance.ListMaxHeight;
             _config.Appearance.WindowWidth = _initialAppearance.WindowWidth;
+            _config.Appearance.ListFontSize = _initialAppearance.ListFontSize;
+            _config.Appearance.ListIconSize = _initialAppearance.ListIconSize;
             _config.Appearance.EnableWaveAnimation = _initialAppearance.EnableWaveAnimation;
 
             _onLiveAppearanceChanged();
@@ -253,6 +295,8 @@ namespace Xtray.ViewModels
             BackgroundOpacityPercent = 95.0;
             ListMaxHeight = 420.0;
             WindowWidth = 708.0;
+            ListFontSize = 14.5;
+            ListIconSize = 32.0;
             EnableWaveAnimation = true;
         }
 

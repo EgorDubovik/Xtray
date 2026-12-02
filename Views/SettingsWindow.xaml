@@ -499,6 +499,60 @@
                             </Grid>
                         </Border>
 
+                        <!-- List font size -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Размер шрифта списка"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding ListFontSizeText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="11"
+                                        Maximum="22"
+                                        TickFrequency="0.5"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding ListFontSize, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- List icon size -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <TextBlock Text="Размер иконок списка"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="{Binding ListIconSizeText}"
+                                               HorizontalAlignment="Right"
+                                               FontSize="12.5"
+                                               Foreground="#60CDFF"/>
+                                </Grid>
+                                <Slider Grid.Row="1"
+                                        Style="{StaticResource DarkSliderStyle}"
+                                        Minimum="20"
+                                        Maximum="48"
+                                        TickFrequency="2"
+                                        IsSnapToTickEnabled="True"
+                                        Value="{Binding ListIconSize, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
                         <!-- Wave animation -->
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <Grid>

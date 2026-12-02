@@ -57,6 +57,14 @@ namespace Xtray.ViewModels
 
         public double ListMaxHeight => _config.Appearance.ListMaxHeight;
 
+        public double ListFontSize => _config.Appearance.ListFontSize;
+
+        public double ListSubtitleFontSize => Math.Max(9.0, _config.Appearance.ListFontSize - 3.0);
+
+        public double ListIconSize => _config.Appearance.ListIconSize;
+
+        public double SelectionIndicatorHeight => Math.Round(Math.Clamp(_config.Appearance.ListIconSize * 0.7, 16.0, 32.0));
+
         public CornerRadius WindowCornerRadius => new CornerRadius(_config.Appearance.WindowCornerRadius);
 
         public CornerRadius FooterCornerRadius => new CornerRadius(
@@ -103,6 +111,10 @@ namespace Xtray.ViewModels
             OnPropertyChanged(nameof(HotkeyHint));
             OnPropertyChanged(nameof(WindowWidth));
             OnPropertyChanged(nameof(ListMaxHeight));
+            OnPropertyChanged(nameof(ListFontSize));
+            OnPropertyChanged(nameof(ListSubtitleFontSize));
+            OnPropertyChanged(nameof(ListIconSize));
+            OnPropertyChanged(nameof(SelectionIndicatorHeight));
             OnPropertyChanged(nameof(WindowCornerRadius));
             OnPropertyChanged(nameof(FooterCornerRadius));
             OnPropertyChanged(nameof(ItemCornerRadius));

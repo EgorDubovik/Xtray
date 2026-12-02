@@ -328,7 +328,7 @@
                     <DataTemplate>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="34"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -336,8 +336,8 @@
 
                             <Image Grid.Column="0"
                                    Source="{Binding Icon}"
-                                   Width="32"
-                                   Height="32"
+                                   Width="{Binding DataContext.ListIconSize, RelativeSource={RelativeSource AncestorType=Window}}"
+                                   Height="{Binding DataContext.ListIconSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                    VerticalAlignment="Center"
                                    RenderOptions.BitmapScalingMode="HighQuality"/>
 
@@ -346,14 +346,14 @@
                                         VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}"
                                            FontFamily="Segoe UI Variable Text, Segoe UI"
-                                           FontSize="14.5"
+                                           FontSize="{Binding DataContext.ListFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                            FontWeight="SemiBold"
                                            Foreground="#F3F3F3"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding Subtitle}"
                                            Margin="0,2,0,0"
                                            FontFamily="Segoe UI Variable Text, Segoe UI"
-                                           FontSize="11.5"
+                                           FontSize="{Binding DataContext.ListSubtitleFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                            Foreground="#8A8A8A"
                                            TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
@@ -418,17 +418,18 @@
 
                 <Border x:Name="SelectionIndicator"
                         Width="3"
-                        Height="22"
+                        Height="{Binding SelectionIndicatorHeight}"
                         CornerRadius="1.5"
                         Background="#60CDFF"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
                         Margin="{Binding SelectionIndicatorMargin}"
+                        RenderTransformOrigin="0.5,0.5"
                         IsHitTestVisible="False"
                         Opacity="0">
                     <Border.RenderTransform>
                         <TransformGroup>
-                            <ScaleTransform x:Name="IndicatorScale" ScaleY="1" CenterY="11"/>
+                            <ScaleTransform x:Name="IndicatorScale" ScaleY="1"/>
                             <TranslateTransform x:Name="IndicatorTranslate" Y="0"/>
                         </TransformGroup>
                     </Border.RenderTransform>

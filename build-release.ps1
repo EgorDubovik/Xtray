@@ -35,10 +35,10 @@ try {
     $distDir = Join-Path $Root "dist"
 
     if (Test-Path $publishDir) {
-        Remove-Item -Recurse -Force $publishDir
+        Get-ChildItem -Path $publishDir -Force | Remove-Item -Recurse -Force
     }
     if (Test-Path $distDir) {
-        Remove-Item -Recurse -Force $distDir
+        Get-ChildItem -Path $distDir -Force | Remove-Item -Recurse -Force
     }
 
     Write-Host "==> 1/2 Публикация автономного single-file Xtray.exe (win-x64)..." -ForegroundColor Cyan
