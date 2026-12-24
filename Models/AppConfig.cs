@@ -35,6 +35,7 @@ namespace Xtray.Models
     public sealed class FeaturesConfig
     {
         public bool IndexAppsFolder { get; set; } = true;
+        public bool IndexSteamGames { get; set; } = true;
         public bool FilterSystemUtilities { get; set; } = true;
         public bool ShowHiddenInSearch { get; set; } = true;
     }
@@ -50,6 +51,7 @@ namespace Xtray.Models
         public List<string> AdditionalFolders { get; set; } = new List<string>();
         public int MaxResults { get; set; } = 7;
         public List<CustomCommandConfig> CustomCommands { get; set; } = new List<CustomCommandConfig>();
+        public List<ProfileConfig> Profiles { get; set; } = new List<ProfileConfig>();
         public AppearanceConfig Appearance { get; set; } = new AppearanceConfig();
         public FeaturesConfig Features { get; set; } = new FeaturesConfig();
     }

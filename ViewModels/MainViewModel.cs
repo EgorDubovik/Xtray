@@ -10,7 +10,33 @@ using Xtray.Services;
 namespace Xtray.ViewModels
 {
     /// <summary>
-    /// Coordinates search input, result selection, usage-ranked results, and launch execution for the launcher window.
+    /// Represents a clickable tab chip in the launcher's horizontal profile strip.
+    /// </summary>
+    public sealed class ProfileTabViewModel : ViewModelBase
+    {
+        private bool _isActive;
+
+        public ProfileTabViewModel(string id, string name, bool isBase, bool isActive)
+        {
+            Id = id;
+            Name = name;
+            IsBase = isBase;
+            _isActive = isActive;
+        }
+
+        public string Id { get; }
+        public string Name { get; }
+        public bool IsBase { get; }
+
+        public bool IsActive
+        {
+            get => _isActive;
+            set => SetProperty(ref _isActive, value);
+        }
+    }
+
+    /// <summary>
+    /// Coordinates search input, profile gallery navigation, result selection, usage-ranked results, and launch execution for the launcher window.
     /// </summary>
     public sealed class MainViewModel : ViewModelBase
     {
@@ -18,7 +44,13 @@ namespace Xtray.ViewModels
         private readonly SearchEngineService _searchEngine;
         private readonly StatsService _statsService;
         private readonly ExecutionService _executionService;
+        private readonly ProfileService _profileService;
         private readonly AppConfig _config;
+
+        private IReadOnlyList<LauncherProfile> _orderedProfiles = Array.Empty<LauncherProfile>();
+        private ProfileTabViewModel _baseProfileDot = new ProfileTabViewModel(LauncherProfile.BaseProfileId, "Базовый", isBase: true, isActive: true);
+        private int _activeProfileIndex;
+        private int _activeProfileTotalCount;
 
         private string _searchText = string.Empty;
         private SearchResultItem? _selectedResult;
@@ -31,18 +63,23 @@ namespace Xtray.ViewModels
             SearchEngineService searchEngine,
             StatsService statsService,
             ExecutionService executionService,
+            ProfileService profileService,
             AppConfig config)
         {
             _indexerService = indexerService;
             _searchEngine = searchEngine;
             _statsService = statsService;
             _executionService = executionService;
+            _profileService = profileService;
             _config = config;
 
             Results = new ObservableCollection<SearchResultItem>();
+            ProfileTabs = new ObservableCollection<ProfileTabViewModel>();
+            LeftProfileDots = new ObservableCollection<ProfileTabViewModel>();
+            RightProfileDots = new ObservableCollection<ProfileTabViewModel>();
             _indexerService.IndexUpdated += OnIndexUpdated;
 
-            RefreshResults();
+            RefreshProfiles(resetToBase: true);
         }
 
         public event Action? RequestHide;
@@ -50,6 +87,55 @@ namespace Xtray.ViewModels
         public event Action<string, string>? RequestNotification;
 
         public ObservableCollection<SearchResultItem> Results { get; }
+
+        public ObservableCollection<ProfileTabViewModel> ProfileTabs { get; }
+
+        public ObservableCollection<ProfileTabViewModel> LeftProfileDots { get; }
+
+        public ObservableCollection<ProfileTabViewModel> RightProfileDots { get; }
+
+        public ProfileTabViewModel BaseProfileDot
+        {
+            get => _baseProfileDot;
+            private set => SetProperty(ref _baseProfileDot, value);
+        }
+
+        private LauncherProfile ActiveProfile
+        {
+            get
+            {
+                if (_orderedProfiles.Count == 0)
+                {
+                    return new LauncherProfile
+                    {
+                        Id = LauncherProfile.BaseProfileId,
+                        Name = "Базовый",
+                        IsBase = true
+                    };
+                }
+
+                int clamped = Math.Clamp(_activeProfileIndex, 0, _orderedProfiles.Count - 1);
+                return _orderedProfiles[clamped];
+            }
+        }
+
+        public bool HasCustomProfiles => _orderedProfiles.Count > 1;
+
+        public bool IsBaseProfileActive => ActiveProfile.IsBase;
+
+        public string ActiveProfileName => ActiveProfile.Name;
+
+        public string SearchPlaceholder => IsBaseProfileActive
+            ? "Поиск приложений и системных команд..."
+            : $"Поиск в профиле «{ActiveProfileName}»...";
+
+        public string FooterShortcutsHint => HasCustomProfiles
+            ? "↑↓ навигация  •  Ctrl+←→ профиль  •  Enter запуск  •  Esc скрыть"
+            : "↑↓ навигация  •  Enter запуск  •  Esc скрыть";
+
+        public string EmptyStateText => IsBaseProfileActive || !string.IsNullOrWhiteSpace(SearchText)
+            ? "Ничего не найдено"
+            : $"В профиле «{ActiveProfileName}» пока нет приложений.\nДобавьте их в настройках.";
 
         public string HotkeyHint => _config.LauncherHotkey;
 
@@ -136,7 +222,9 @@ namespace Xtray.ViewModels
                 {
                     RefreshResults();
                     OnPropertyChanged(nameof(ShowEmptyState));
+                    OnPropertyChanged(nameof(ShowGalleryArea));
                     OnPropertyChanged(nameof(ShowDivider));
+                    OnPropertyChanged(nameof(EmptyStateText));
                 }
             }
         }
@@ -155,7 +243,9 @@ namespace Xtray.ViewModels
 
         public bool HasResults => Results.Count > 0;
 
-        public bool ShowEmptyState => !HasResults && !string.IsNullOrWhiteSpace(SearchText) && !IsIndexing;
+        public bool ShowEmptyState => !HasResults && !IsIndexing && (!IsBaseProfileActive || !string.IsNullOrWhiteSpace(SearchText));
+
+        public bool ShowGalleryArea => HasResults || ShowEmptyState;
 
         public bool ShowDivider => HasResults || ShowEmptyState;
 
@@ -167,6 +257,7 @@ namespace Xtray.ViewModels
                 if (SetProperty(ref _isIndexing, value))
                 {
                     OnPropertyChanged(nameof(ShowEmptyState));
+                    OnPropertyChanged(nameof(ShowGalleryArea));
                     OnPropertyChanged(nameof(ShowDivider));
                 }
             }
@@ -239,7 +330,7 @@ namespace Xtray.ViewModels
 
         public void ToggleHideItem(SearchResultItem? item)
         {
-            if (item is null)
+            if (item is null || !IsBaseProfileActive)
             {
                 return;
             }
@@ -254,6 +345,151 @@ namespace Xtray.ViewModels
                 SelectedIndex = clamped;
                 SelectedResult = Results[clamped];
             }
+        }
+
+        public void RefreshProfiles(bool resetToBase = true)
+        {
+            string? previousProfileId = _orderedProfiles.Count > 0 ? ActiveProfile.Id : null;
+
+            _profileService.ClearCache();
+            _orderedProfiles = _profileService.GetOrderedProfiles();
+
+            int targetIndex = _profileService.GetBaseProfileIndex(_orderedProfiles);
+            if (!resetToBase && !string.IsNullOrWhiteSpace(previousProfileId))
+            {
+                for (int i = 0; i < _orderedProfiles.Count; i++)
+                {
+                    if (string.Equals(_orderedProfiles[i].Id, previousProfileId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            _activeProfileIndex = Math.Clamp(targetIndex, 0, Math.Max(0, _orderedProfiles.Count - 1));
+
+            ProfileTabs.Clear();
+            LeftProfileDots.Clear();
+            RightProfileDots.Clear();
+
+            int baseIndex = _profileService.GetBaseProfileIndex(_orderedProfiles);
+            for (int i = 0; i < _orderedProfiles.Count; i++)
+            {
+                LauncherProfile profile = _orderedProfiles[i];
+                var tab = new ProfileTabViewModel(
+                    profile.Id,
+                    profile.Name,
+                    profile.IsBase,
+                    i == _activeProfileIndex);
+
+                ProfileTabs.Add(tab);
+
+                if (i < baseIndex)
+                {
+                    LeftProfileDots.Add(tab);
+                }
+                else if (i == baseIndex)
+                {
+                    BaseProfileDot = tab;
+                }
+                else
+                {
+                    RightProfileDots.Add(tab);
+                }
+            }
+
+            NotifyProfileStateChanged();
+            RefreshResults();
+        }
+
+        public void ResetToBaseProfile()
+        {
+            int baseIndex = _profileService.GetBaseProfileIndex(_orderedProfiles);
+            if (_activeProfileIndex == baseIndex)
+            {
+                return;
+            }
+
+            _activeProfileIndex = baseIndex;
+            UpdateActiveProfileTabs();
+            NotifyProfileStateChanged();
+        }
+
+        public bool TrySwitchProfileByOffset(int delta, out int direction)
+        {
+            direction = 0;
+            if (!HasCustomProfiles || delta == 0)
+            {
+                return false;
+            }
+
+            int targetIndex = _activeProfileIndex + Math.Sign(delta);
+            if (targetIndex < 0 || targetIndex >= _orderedProfiles.Count)
+            {
+                return false;
+            }
+
+            direction = Math.Sign(delta);
+            SwitchToProfileIndex(targetIndex);
+            return true;
+        }
+
+        public bool TrySwitchToProfile(string? profileId, out int direction)
+        {
+            direction = 0;
+            if (!HasCustomProfiles || string.IsNullOrWhiteSpace(profileId))
+            {
+                return false;
+            }
+
+            int targetIndex = -1;
+            for (int i = 0; i < _orderedProfiles.Count; i++)
+            {
+                if (string.Equals(_orderedProfiles[i].Id, profileId, StringComparison.OrdinalIgnoreCase))
+                {
+                    targetIndex = i;
+                    break;
+                }
+            }
+
+            if (targetIndex < 0 || targetIndex == _activeProfileIndex)
+            {
+                return false;
+            }
+
+            direction = targetIndex > _activeProfileIndex ? 1 : -1;
+            SwitchToProfileIndex(targetIndex);
+            return true;
+        }
+
+        private void SwitchToProfileIndex(int targetIndex)
+        {
+            _activeProfileIndex = targetIndex;
+            UpdateActiveProfileTabs();
+
+            _searchText = string.Empty;
+            OnPropertyChanged(nameof(SearchText));
+            NotifyProfileStateChanged();
+            RefreshResults();
+        }
+
+        private void UpdateActiveProfileTabs()
+        {
+            for (int i = 0; i < ProfileTabs.Count; i++)
+            {
+                ProfileTabs[i].IsActive = i == _activeProfileIndex;
+            }
+        }
+
+        private void NotifyProfileStateChanged()
+        {
+            OnPropertyChanged(nameof(HasCustomProfiles));
+            OnPropertyChanged(nameof(IsBaseProfileActive));
+            OnPropertyChanged(nameof(ActiveProfileName));
+            OnPropertyChanged(nameof(SearchPlaceholder));
+            OnPropertyChanged(nameof(FooterShortcutsHint));
+            OnPropertyChanged(nameof(EmptyStateText));
         }
 
         public void ResetSearch()
@@ -292,11 +528,20 @@ namespace Xtray.ViewModels
 
         private void RefreshResults()
         {
+            IReadOnlyList<AppEntry> activeEntries = _profileService.ResolveEntriesForProfile(
+                ActiveProfile,
+                _indexerService.Entries);
+            _activeProfileTotalCount = activeEntries.Count;
+
+            bool preserveOrder = !IsBaseProfileActive && (ActiveProfile.Config?.UseCustomOrder == true);
+
             IReadOnlyList<SearchResultItem> matches = _searchEngine.Search(
                 SearchText,
-                _indexerService.Entries,
+                activeEntries,
                 maxResults: null,
-                includeHiddenInSearch: _config.Features.ShowHiddenInSearch);
+                includeHiddenInSearch: _config.Features.ShowHiddenInSearch,
+                ignoreHidden: !IsBaseProfileActive,
+                preserveOrder: preserveOrder);
 
             Results.Clear();
             foreach (SearchResultItem item in matches)
@@ -317,7 +562,9 @@ namespace Xtray.ViewModels
 
             OnPropertyChanged(nameof(HasResults));
             OnPropertyChanged(nameof(ShowEmptyState));
+            OnPropertyChanged(nameof(ShowGalleryArea));
             OnPropertyChanged(nameof(ShowDivider));
+            OnPropertyChanged(nameof(EmptyStateText));
             UpdateStatusSummary();
         }
 
@@ -326,6 +573,20 @@ namespace Xtray.ViewModels
             if (IsIndexing)
             {
                 StatusText = "Индексация приложений...";
+                return;
+            }
+
+            if (!IsBaseProfileActive)
+            {
+                if (string.IsNullOrWhiteSpace(SearchText))
+                {
+                    StatusText = $"Профиль «{ActiveProfileName}»: {Results.Count}";
+                }
+                else
+                {
+                    StatusText = $"Профиль «{ActiveProfileName}» • найдено: {Results.Count} из {_activeProfileTotalCount}";
+                }
+
                 return;
             }
 

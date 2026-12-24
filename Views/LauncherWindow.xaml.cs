@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Xtray.Models;
 using Xtray.Native;
@@ -27,6 +28,8 @@ namespace Xtray.Views
         private bool _allowClose;
         private bool _hasIndicatorPosition;
         private double _lastIndicatorY;
+        private int _galleryAnimationId;
+        private bool _isGalleryAnimating;
 
         public LauncherWindow(MainViewModel viewModel)
         {
@@ -77,6 +80,8 @@ namespace Xtray.Views
             }
 
             _hasIndicatorPosition = false;
+            StopGalleryAnimation();
+            _viewModel.ResetToBaseProfile();
             _viewModel.ResetSearch();
             PositionOnActiveScreen();
 
@@ -118,6 +123,7 @@ namespace Xtray.Views
             _showingGuardTimer.Stop();
             _isShowing = false;
             _hasIndicatorPosition = false;
+            StopGalleryAnimation();
             SelectionIndicator.Opacity = 0;
 
             if (IsVisible)
@@ -125,6 +131,7 @@ namespace Xtray.Views
                 Hide();
             }
 
+            _viewModel.ResetToBaseProfile();
             _viewModel.ResetSearch();
         }
 
@@ -221,6 +228,23 @@ namespace Xtray.Views
 
         private void LauncherWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (Keyboard.Modifiers == ModifierKeys.Control && _viewModel.HasCustomProfiles)
+            {
+                if (e.Key == Key.Left)
+                {
+                    e.Handled = true;
+                    SwitchProfileWithAnimation(-1);
+                    return;
+                }
+
+                if (e.Key == Key.Right)
+                {
+                    e.Handled = true;
+                    SwitchProfileWithAnimation(1);
+                    return;
+                }
+            }
+
             switch (e.Key)
             {
                 case Key.Escape:
@@ -276,6 +300,11 @@ namespace Xtray.Views
 
         private void ResultsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (_isGalleryAnimating)
+            {
+                return;
+            }
+
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: true)));
         }
 
@@ -373,6 +402,193 @@ namespace Xtray.Views
             {
                 _viewModel.ToggleHideItem(result);
                 FocusSearchInput();
+            }
+        }
+
+        private void ProfileTabButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (sender is FrameworkElement element && element.Tag is string profileId)
+            {
+                SwitchProfileByIdWithAnimation(profileId);
+                FocusSearchInput();
+            }
+        }
+
+        private void SwitchProfileWithAnimation(int delta)
+        {
+            PerformProfileSwitch(() =>
+            {
+                bool switched = _viewModel.TrySwitchProfileByOffset(delta, out int direction);
+                return (switched, direction);
+            });
+        }
+
+        private void SwitchProfileByIdWithAnimation(string profileId)
+        {
+            PerformProfileSwitch(() =>
+            {
+                bool switched = _viewModel.TrySwitchToProfile(profileId, out int direction);
+                return (switched, direction);
+            });
+        }
+
+        private void PerformProfileSwitch(Func<(bool Switched, int Direction)> switcher)
+        {
+            double oldHeight = GalleryViewport.ActualHeight;
+            double viewportWidth = Math.Max(GalleryViewport.ActualWidth, ActualWidth - 48.0);
+
+            StopGalleryAnimation();
+
+            if (oldHeight <= 0)
+            {
+                oldHeight = ResultsContentHost.ActualHeight;
+            }
+
+            BitmapSource? snapshot = CaptureContentSnapshot();
+
+            // Lock viewport height before replacing items so the window does not jump mid-frame.
+            if (oldHeight > 0)
+            {
+                GalleryViewport.Height = oldHeight;
+            }
+
+            _isGalleryAnimating = true;
+            (bool switched, int direction) = switcher();
+            if (!switched)
+            {
+                StopGalleryAnimation();
+                return;
+            }
+
+            ScrollResultsToTop();
+            _hasIndicatorPosition = false;
+
+            // Measure the incoming profile's exact target height without resizing the window yet.
+            ResultsList.InvalidateMeasure();
+            ResultsContentHost.InvalidateMeasure();
+            ResultsContentHost.Measure(new Size(viewportWidth, double.PositiveInfinity));
+            double targetHeight = ResultsContentHost.DesiredSize.Height;
+
+            if (snapshot is not null && direction != 0 && viewportWidth > 1.0)
+            {
+                int animId = ++_galleryAnimationId;
+                var duration = TimeSpan.FromMilliseconds(220);
+                var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+                ResultsContentHost.Height = targetHeight > 0 ? targetHeight : double.NaN;
+
+                OutgoingSnapshot.Source = snapshot;
+                OutgoingSnapshot.Visibility = Visibility.Visible;
+                OutgoingTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+                OutgoingTranslate.X = 0;
+
+                IncomingTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+                IncomingTranslate.X = direction * viewportWidth;
+
+                var outgoingAnim = new DoubleAnimation(0, -direction * viewportWidth, duration)
+                {
+                    EasingFunction = easing
+                };
+                var incomingAnim = new DoubleAnimation(direction * viewportWidth, 0, duration)
+                {
+                    EasingFunction = easing
+                };
+
+                if (oldHeight > 0 && targetHeight > 0 && Math.Abs(targetHeight - oldHeight) > 0.5)
+                {
+                    var heightAnim = new DoubleAnimation(oldHeight, targetHeight, duration)
+                    {
+                        EasingFunction = easing
+                    };
+                    GalleryViewport.BeginAnimation(HeightProperty, heightAnim);
+                }
+                else if (targetHeight > 0)
+                {
+                    GalleryViewport.Height = targetHeight;
+                }
+
+                incomingAnim.Completed += (_, _) =>
+                {
+                    if (animId != _galleryAnimationId)
+                    {
+                        return;
+                    }
+
+                    StopGalleryAnimation();
+                    UpdateSelectionIndicator(animate: false);
+                };
+
+                OutgoingTranslate.BeginAnimation(TranslateTransform.XProperty, outgoingAnim);
+                IncomingTranslate.BeginAnimation(TranslateTransform.XProperty, incomingAnim);
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: false)));
+            }
+            else
+            {
+                StopGalleryAnimation();
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdateSelectionIndicator(animate: false)));
+            }
+        }
+
+        private BitmapSource? CaptureContentSnapshot()
+        {
+            if (!ResultsContentHost.IsVisible ||
+                ResultsContentHost.ActualWidth <= 1.0 ||
+                ResultsContentHost.ActualHeight <= 1.0)
+            {
+                return null;
+            }
+
+            try
+            {
+                DpiScale dpi = VisualTreeHelper.GetDpi(ResultsContentHost);
+                int pixelWidth = Math.Max(1, (int)Math.Ceiling(ResultsContentHost.ActualWidth * dpi.DpiScaleX));
+                int pixelHeight = Math.Max(1, (int)Math.Ceiling(ResultsContentHost.ActualHeight * dpi.DpiScaleY));
+
+                var bitmap = new RenderTargetBitmap(
+                    pixelWidth,
+                    pixelHeight,
+                    dpi.PixelsPerInchX,
+                    dpi.PixelsPerInchY,
+                    PixelFormats.Pbgra32);
+
+                bitmap.Render(ResultsContentHost);
+                bitmap.Freeze();
+                return bitmap;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void StopGalleryAnimation()
+        {
+            _galleryAnimationId++;
+            _isGalleryAnimating = false;
+            GalleryViewport.BeginAnimation(HeightProperty, null);
+            GalleryViewport.Height = double.NaN;
+            ResultsContentHost.Height = double.NaN;
+            OutgoingTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+            IncomingTranslate.BeginAnimation(TranslateTransform.XProperty, null);
+            OutgoingTranslate.X = 0;
+            IncomingTranslate.X = 0;
+            OutgoingSnapshot.Visibility = Visibility.Collapsed;
+            OutgoingSnapshot.Source = null;
+        }
+
+        private void ScrollResultsToTop()
+        {
+            if (_viewModel.SelectedResult is not null)
+            {
+                ResultsList.ScrollIntoView(_viewModel.SelectedResult);
+            }
+
+            if (VisualTreeHelper.GetChildrenCount(ResultsList) > 0 &&
+                VisualTreeHelper.GetChild(ResultsList, 0) is Decorator border &&
+                border.Child is ScrollViewer scrollViewer)
+            {
+                scrollViewer.ScrollToTop();
             }
         }
 

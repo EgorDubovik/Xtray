@@ -223,6 +223,40 @@ namespace Xtray.Services
             return bitmap;
         }
 
+        public ImageSource? LoadImageFileIcon(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            {
+                return null;
+            }
+
+            if (Path.GetExtension(filePath).Equals(".ico", StringComparison.OrdinalIgnoreCase))
+            {
+                ImageSource? extracted = TryPrivateExtractIcon(filePath, 0);
+                if (extracted is not null)
+                {
+                    return extracted;
+                }
+            }
+
+            try
+            {
+                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.DecodePixelWidth = PreferredIconSize;
+                bitmap.StreamSource = stream;
+                bitmap.EndInit();
+                bitmap.Freeze();
+                return bitmap;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         public ImageSource CreateSystemActionIcon(string actionKey)
         {
             return _systemIconCache.GetOrAdd(actionKey, BuildVectorIcon);
@@ -270,6 +304,12 @@ namespace Xtray.Services
                     bgColor = Color.FromRgb(36, 44, 58);
                     fgColor = Color.FromRgb(96, 205, 255);
                     pathData = "M16,12.5 A3.5,3.5 0 1,0 16,19.5 A3.5,3.5 0 1,0 16,12.5 Z M16,8.5 V10.5 M16,21.5 V23.5 M8.5,16 H10.5 M21.5,16 H23.5 M10.7,10.7 L12.1,12.1 M19.9,19.9 L21.3,21.3 M21.3,10.7 L19.9,12.1 M12.1,19.9 L10.7,21.3";
+                    break;
+
+                case "steam_game":
+                    bgColor = Color.FromRgb(27, 42, 64);
+                    fgColor = Color.FromRgb(96, 205, 255);
+                    pathData = "M10,12 H22 A4,4 0 0,1 26,16 V19 A3,3 0 0,1 20,20 L18.5,18 H13.5 L12,20 A3,3 0 0,1 6,19 V16 A4,4 0 0,1 10,12 Z M10.5,15 V17.5 M9.25,16.25 H11.75 M20.5,15.5 H20.6 M22.2,16.8 H22.3";
                     break;
 
                 default:

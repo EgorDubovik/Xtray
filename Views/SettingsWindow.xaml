@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:Xtray.Converters"
         Title="Настройки Xtray"
-        Width="640"
-        Height="520"
-        MinWidth="580"
-        MinHeight="460"
+        Width="740"
+        Height="580"
+        MinWidth="660"
+        MinHeight="500"
         Background="#1E1E1E"
         Foreground="#F3F3F3"
         WindowStartupLocation="CenterScreen"
@@ -276,6 +276,205 @@
             </Setter>
         </Style>
 
+        <!-- Compact gallery move button -->
+        <Style x:Key="GalleryMoveButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.38"/>
+                    <Setter Property="Cursor" Value="Arrow"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Square gallery card button (Base preview, custom profile preview, or "+" add slot) -->
+        <Style x:Key="GalleryCardButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="128"/>
+            <Setter Property="Height" Value="132"/>
+            <Setter Property="Margin" Value="5,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="ToolTip" Value="{Binding TooltipText}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <!-- Add Slot (+) visual -->
+                            <Grid x:Name="AddSlotVisual"
+                                  Visibility="{Binding IsAddSlot, Converter={StaticResource BoolToVisibility}}">
+                                <Rectangle x:Name="AddRect"
+                                           RadiusX="8"
+                                           RadiusY="8"
+                                           Stroke="#46464D"
+                                           StrokeThickness="1.3"
+                                           StrokeDashArray="4 3"
+                                           Fill="#1A1A1C"/>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path x:Name="AddIcon"
+                                          Width="22"
+                                          Height="22"
+                                          Stretch="Uniform"
+                                          Stroke="#7E7E86"
+                                          StrokeThickness="2"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Data="M 11,3 V 19 M 3,11 H 19"
+                                          HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="AddLabel"
+                                               Text="{Binding Title}"
+                                               Margin="0,8,0,0"
+                                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                                               FontSize="11.5"
+                                               Foreground="#7E7E86"
+                                               HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Profile Preview Card visual -->
+                            <Border x:Name="CardBorder"
+                                    CornerRadius="8"
+                                    Background="#1B1B1E"
+                                    BorderBrush="#35353B"
+                                    BorderThickness="1.5"
+                                    SnapsToDevicePixels="True"
+                                    Visibility="{Binding IsAddSlot, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Border x:Name="CardHeader"
+                                            Grid.Row="0"
+                                            Background="#232327"
+                                            BorderBrush="#2E2E34"
+                                            BorderThickness="0,0,0,1"
+                                            CornerRadius="6.5,6.5,0,0"
+                                            Padding="8,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="CardTitle"
+                                                       Grid.Column="0"
+                                                       Text="{Binding Title}"
+                                                       FontFamily="Segoe UI Variable Text, Segoe UI"
+                                                       FontSize="11.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#EAEAEA"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding BadgeText}"
+                                                       Margin="4,0,0,0"
+                                                       FontFamily="Segoe UI Variable Text, Segoe UI"
+                                                       FontSize="9.5"
+                                                       Foreground="#8E8E96"
+                                                       VerticalAlignment="Center"
+                                                       Visibility="{Binding HasBadge, Converter={StaticResource BoolToVisibility}}"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <Grid Grid.Row="1" Margin="7,6">
+                                        <ItemsControl ItemsSource="{Binding PreviewItems}"
+                                                      Visibility="{Binding HasPreviewItems, Converter={StaticResource BoolToVisibility}}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Image Grid.Column="0"
+                                                               Source="{Binding Icon}"
+                                                               Width="14"
+                                                               Height="14"
+                                                               VerticalAlignment="Center"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Name}"
+                                                                   Margin="6,0,0,0"
+                                                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                                                   FontSize="10.5"
+                                                                   Foreground="#BDBDC4"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="Пусто"
+                                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                                   FontSize="10.5"
+                                                   Foreground="#66666D"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding HasPreviewItems, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"/>
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="2"
+                                               Text="{Binding MoreCountText}"
+                                               Margin="8,0,8,5"
+                                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                                               FontSize="9.5"
+                                               Foreground="#73737C"
+                                               Visibility="{Binding HasMoreItems, Converter={StaticResource BoolToVisibility}}"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <ControlTemplate.Triggers>
+                            <!-- Add slot hover -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsAddSlot}" Value="True"/>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="AddRect" Property="Stroke" Value="#60CDFF"/>
+                                <Setter TargetName="AddRect" Property="Fill" Value="#1A2733"/>
+                                <Setter TargetName="AddIcon" Property="Stroke" Value="#60CDFF"/>
+                                <Setter TargetName="AddLabel" Property="Foreground" Value="#60CDFF"/>
+                            </MultiDataTrigger>
+
+                            <!-- Base card styling -->
+                            <DataTrigger Binding="{Binding IsBase}" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#4B5663"/>
+                                <Setter TargetName="CardHeader" Property="Background" Value="#242B33"/>
+                                <Setter TargetName="CardTitle" Property="Foreground" Value="#DCEBFF"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </DataTrigger>
+
+                            <!-- Custom profile hover -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsCustom}" Value="True"/>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#565662"/>
+                                <Setter TargetName="CardBorder" Property="Background" Value="#212126"/>
+                            </MultiDataTrigger>
+
+                            <!-- Selected custom profile -->
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#60CDFF"/>
+                                <Setter TargetName="CardBorder" Property="Background" Value="#172530"/>
+                                <Setter TargetName="CardHeader" Property="Background" Value="#1D3240"/>
+                                <Setter TargetName="CardTitle" Property="Foreground" Value="#60CDFF"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Dark TextBox -->
         <Style x:Key="DarkTextBoxStyle" TargetType="TextBox">
             <Setter Property="Height" Value="32"/>
@@ -375,6 +574,19 @@
                             <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsIndexingSection}" Value="True">
+                                        <Setter Property="Tag" Value="Active"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="Профили"
+                            Command="{Binding SelectProfilesCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsProfilesSection}" Value="True">
                                         <Setter Property="Tag" Value="Active"/>
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -661,6 +873,30 @@
                             </Grid>
                         </Border>
 
+                        <!-- Index Steam games -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                    <TextBlock Text="Индексировать игры Steam"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"/>
+                                    <TextBlock Text="Сканировать библиотеки Steam (включая дополнительные диски) для быстрого поиска и добавления игр в профили."
+                                               FontSize="11.5"
+                                               Foreground="#8A8A8A"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1"
+                                          Style="{StaticResource ToggleSwitchStyle}"
+                                          IsChecked="{Binding IndexSteamGames, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+
                         <!-- Filter system utilities -->
                         <Border Style="{StaticResource SettingsCardStyle}">
                             <Grid>
@@ -739,6 +975,425 @@
                                 HorizontalAlignment="Left"
                                 Margin="0,4,0,0"
                                 Command="{Binding ReindexNowCommand}"/>
+                    </StackPanel>
+
+                    <!-- Profiles Section -->
+                    <StackPanel Visibility="{Binding IsProfilesSection, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Профили"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F3F3F3"
+                                   Margin="0,0,0,4"/>
+                        <TextBlock Text="Создавайте отдельные списки приложений слева и справа от базового профиля. Переключение работает только при открытом лаунчере (Ctrl+← / Ctrl+→)."
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"
+                                   FontSize="12"
+                                   Foreground="#8A8A8A"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,14"/>
+
+                        <!-- Visual gallery strip preview card -->
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Расположение профилей"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#F3F3F3"/>
+                                <TextBlock Text="Нажмите «+» слева или справа от базового профиля, чтобы создать новый"
+                                           FontSize="11.5"
+                                           Foreground="#8A8A8A"
+                                           Margin="0,2,0,10"/>
+
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                              VerticalScrollBarVisibility="Disabled"
+                                              Padding="0,4,0,6">
+                                    <ItemsControl ItemsSource="{Binding GalleryCards}"
+                                                  HorizontalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource GalleryCardButtonStyle}"
+                                                        Command="{Binding DataContext.GalleryCardClickCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Empty state when no profiles exist -->
+                        <TextBlock Text="Пока нет пользовательских профилей — нажмите на «+» слева или справа выше, чтобы создать первый."
+                                   FontSize="12"
+                                   Foreground="#7E7E86"
+                                   TextWrapping="Wrap"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center"
+                                   Margin="12,4,12,10"
+                                   Visibility="{Binding HasNoProfiles, Converter={StaticResource BoolToVisibility}}"/>
+
+                        <!-- Selected profile settings card -->
+                        <Border Style="{StaticResource SettingsCardStyle}"
+                                Visibility="{Binding HasSelectedProfile, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Название профиля"
+                                               FontSize="12"
+                                               Foreground="#B0B0B0"
+                                               Margin="0,0,0,5"/>
+                                    <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                             Text="{Binding SelectedProfile.Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                                    <TextBlock Text="Позиция"
+                                               FontSize="12"
+                                               Foreground="#B0B0B0"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,0,0,5"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="←"
+                                                Margin="0,0,4,0"
+                                                ToolTip="Переместить левее"
+                                                Style="{StaticResource GalleryMoveButtonStyle}"
+                                                Command="{Binding MoveProfileLeftCommand}"/>
+                                        <Button Content="→"
+                                                ToolTip="Переместить правее"
+                                                Style="{StaticResource GalleryMoveButtonStyle}"
+                                                Command="{Binding MoveProfileRightCommand}"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Button Grid.Column="4"
+                                        Content="Удалить"
+                                        VerticalAlignment="Bottom"
+                                        Foreground="#FF8080"
+                                        BorderBrush="#5A3032"
+                                        Background="#2F1E20"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding DeleteSelectedProfileCommand}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Profile apps card -->
+                        <Border Style="{StaticResource SettingsCardStyle}"
+                                Visibility="{Binding HasSelectedProfile, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="Приложения в профиле"
+                                               FontSize="13.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F3F3F3"
+                                               VerticalAlignment="Center"/>
+                                    <Border HorizontalAlignment="Right"
+                                            Background="#1E1E20"
+                                            BorderBrush="#36363A"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="7,2">
+                                        <TextBlock Text="{Binding SelectedProfile.ItemCountText}"
+                                                   FontSize="11"
+                                                   Foreground="#9A9A9A"/>
+                                    </Border>
+                                </Grid>
+
+                                <Border Background="#1E1E21"
+                                        BorderBrush="#303035"
+                                        BorderThickness="1"
+                                        CornerRadius="5"
+                                        Padding="10,8"
+                                        Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                            <TextBlock Text="Фиксированный порядок (ручная сортировка)"
+                                                       FontSize="12.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#ECECEC"/>
+                                            <TextBlock Text="Отключает сортировку по частоте запусков — перетаскивайте приложения мышью в нужном порядке."
+                                                       FontSize="11"
+                                                       Foreground="#82828A"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SelectedProfile.UseCustomOrder, Mode=TwoWay}"/>
+                                    </Grid>
+                                </Border>
+
+                                <TextBlock Text="Список пуст. Выберите приложения ниже или добавьте файл (.exe / .lnk / .url)."
+                                           FontSize="11.5"
+                                           Foreground="#7A7A7A"
+                                           Margin="0,2,0,8"
+                                           Visibility="{Binding SelectedProfile.HasItems, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"/>
+
+                                <ListBox x:Name="ProfileItemsList"
+                                         ItemsSource="{Binding SelectedProfile.Items}"
+                                         MaxHeight="150"
+                                         Background="#1B1B1C"
+                                         BorderBrush="#323236"
+                                         BorderThickness="1"
+                                         Margin="0,0,0,12"
+                                         Padding="4"
+                                         AllowDrop="True"
+                                         PreviewMouseLeftButtonDown="ProfileItemsList_PreviewMouseLeftButtonDown"
+                                         PreviewMouseMove="ProfileItemsList_PreviewMouseMove"
+                                         PreviewMouseLeftButtonUp="ProfileItemsList_PreviewMouseLeftButtonUp"
+                                         DragOver="ProfileItemsList_DragOver"
+                                         DragLeave="ProfileItemsList_DragLeave"
+                                         Drop="ProfileItemsList_Drop"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Visibility="{Binding SelectedProfile.HasItems, Converter={StaticResource BoolToVisibility}}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Focusable" Value="False"/>
+                                            <Setter Property="Padding" Value="6,4"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Grid>
+                                                            <Border Height="2"
+                                                                    Margin="4,0"
+                                                                    VerticalAlignment="Top"
+                                                                    Background="#60CDFF"
+                                                                    CornerRadius="1"
+                                                                    IsHitTestVisible="False"
+                                                                    Panel.ZIndex="2"
+                                                                    Visibility="{Binding IsDropTargetBefore, Converter={StaticResource BoolToVisibility}}"/>
+                                                            <Border x:Name="RowBg"
+                                                                    CornerRadius="4"
+                                                                    Background="Transparent"
+                                                                    Padding="{TemplateBinding Padding}">
+                                                                <ContentPresenter/>
+                                                            </Border>
+                                                            <Border Height="2"
+                                                                    Margin="4,0"
+                                                                    VerticalAlignment="Bottom"
+                                                                    Background="#60CDFF"
+                                                                    CornerRadius="1"
+                                                                    IsHitTestVisible="False"
+                                                                    Panel.ZIndex="2"
+                                                                    Visibility="{Binding IsDropTargetAfter, Converter={StaticResource BoolToVisibility}}"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="RowBg" Property="Background" Value="#2A2A2D"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDragging}" Value="True">
+                                                    <Setter Property="Opacity" Value="0.4"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DataContext.SelectedProfile.UseCustomOrder, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                    <Setter Property="Cursor" Value="SizeAll"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="0"
+                                                      Width="10"
+                                                      Height="14"
+                                                      Margin="0,0,7,0"
+                                                      Stretch="Uniform"
+                                                      Fill="#6E6E76"
+                                                      VerticalAlignment="Center"
+                                                      ToolTip="Перетащите для изменения порядка"
+                                                      Data="M2,2 A1.2,1.2 0 1,1 2,4.4 A1.2,1.2 0 1,1 2,2 Z M7,2 A1.2,1.2 0 1,1 7,4.4 A1.2,1.2 0 1,1 7,2 Z M2,6.5 A1.2,1.2 0 1,1 2,8.9 A1.2,1.2 0 1,1 2,6.5 Z M7,6.5 A1.2,1.2 0 1,1 7,8.9 A1.2,1.2 0 1,1 7,6.5 Z M2,11 A1.2,1.2 0 1,1 2,13.4 A1.2,1.2 0 1,1 2,11 Z M7,11 A1.2,1.2 0 1,1 7,13.4 A1.2,1.2 0 1,1 7,11 Z"
+                                                      Visibility="{Binding DataContext.SelectedProfile.UseCustomOrder, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"/>
+                                                <Image Grid.Column="1"
+                                                       Source="{Binding Icon}"
+                                                       Width="20"
+                                                       Height="20"
+                                                       VerticalAlignment="Center"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                <StackPanel Grid.Column="2" Margin="8,0,8,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding DisplayName}"
+                                                               FontSize="12.5"
+                                                               Foreground="#F3F3F3"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Subtitle}"
+                                                               FontSize="10.5"
+                                                               Foreground="#7D7D7D"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="3"
+                                                        Content="✕"
+                                                        Width="24"
+                                                        Height="24"
+                                                        Cursor="Hand"
+                                                        ToolTip="Убрать из профиля"
+                                                        Foreground="#999999"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Command="{Binding DataContext.RemoveProfileItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <Border Height="1" Background="#323236" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Добавить приложения"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="#F3F3F3"
+                                           Margin="0,0,0,6"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Grid Grid.Column="0">
+                                        <TextBox x:Name="AppPickerSearchBox"
+                                                 Style="{StaticResource DarkTextBoxStyle}"
+                                                 Text="{Binding AppPickerSearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Text="Поиск среди установленных приложений..."
+                                                   FontSize="12"
+                                                   Foreground="#6E6E6E"
+                                                   Margin="11,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   IsHitTestVisible="False">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text.Length, ElementName=AppPickerSearchBox}" Value="0">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+
+                                    <Button Grid.Column="2"
+                                            Content="Добавить файл..."
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Command="{Binding BrowseAndAddFileCommand}"/>
+                                </Grid>
+
+                                <ListBox ItemsSource="{Binding FilteredAvailableApps}"
+                                         MaxHeight="200"
+                                         Background="#1B1B1C"
+                                         BorderBrush="#323236"
+                                         BorderThickness="1"
+                                         Padding="4"
+                                         ScrollViewer.CanContentScroll="True"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         VirtualizingPanel.IsVirtualizing="True"
+                                         VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Focusable" Value="False"/>
+                                            <Setter Property="Padding" Value="6,4"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="PickerRowBg"
+                                                                CornerRadius="4"
+                                                                Background="Transparent"
+                                                                Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="PickerRowBg" Property="Background" Value="#2A2A2D"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Image Grid.Column="0"
+                                                       Source="{Binding Icon}"
+                                                       Width="20"
+                                                       Height="20"
+                                                       VerticalAlignment="Center"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="12.5"
+                                                               Foreground="#F3F3F3"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Subtitle}"
+                                                               FontSize="10.5"
+                                                               Foreground="#7D7D7D"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2"
+                                                        Content="{Binding ActionButtonText}"
+                                                        Height="24"
+                                                        Padding="9,0"
+                                                        FontSize="11"
+                                                        Command="{Binding DataContext.ToggleAppInProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                                            <Setter Property="Background" Value="#252528"/>
+                                                            <Setter Property="BorderBrush" Value="#3C3C42"/>
+                                                            <Setter Property="Foreground" Value="#D6D6D6"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                                                    <Setter Property="Background" Value="#1D3240"/>
+                                                                    <Setter Property="BorderBrush" Value="#60CDFF"/>
+                                                                    <Setter Property="Foreground" Value="#60CDFF"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

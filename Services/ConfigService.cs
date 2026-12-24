@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Xtray.Models;
@@ -92,6 +93,7 @@ namespace Xtray.Services
                 AdditionalFolders = new List<string>(),
                 MaxResults = 7,
                 CustomCommands = new List<CustomCommandConfig>(),
+                Profiles = new List<ProfileConfig>(),
                 Appearance = new AppearanceConfig(),
                 Features = new FeaturesConfig()
             };
@@ -112,6 +114,7 @@ namespace Xtray.Services
             config.CustomAppsFolder ??= string.Empty;
             config.AdditionalFolders ??= new List<string>();
             config.CustomCommands ??= new List<CustomCommandConfig>();
+            config.Profiles ??= new List<ProfileConfig>();
             config.MaxResults = Math.Clamp(config.MaxResults <= 0 ? 7 : config.MaxResults, 1, 20);
 
             config.Appearance ??= new AppearanceConfig();
@@ -127,6 +130,106 @@ namespace Xtray.Services
             foreach (CustomCommandConfig cmd in config.CustomCommands)
             {
                 cmd.Aliases ??= new List<string>();
+            }
+
+            NormalizeProfiles(config.Profiles);
+        }
+
+        private static void NormalizeProfiles(List<ProfileConfig> profiles)
+        {
+            var seenProfileIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            for (int i = 0; i < profiles.Count; i++)
+            {
+                ProfileConfig profile = profiles[i];
+                if (string.IsNullOrWhiteSpace(profile.Id) ||
+                    string.Equals(profile.Id, LauncherProfile.BaseProfileId, StringComparison.OrdinalIgnoreCase) ||
+                    !seenProfileIds.Add(profile.Id))
+                {
+                    string newId;
+                    do
+                    {
+                        newId = Guid.NewGuid().ToString("N");
+                    }
+                    while (!seenProfileIds.Add(newId));
+
+                    profile.Id = newId;
+                }
+
+                profile.Name = string.IsNullOrWhiteSpace(profile.Name)
+                    ? $"Профиль {i + 1}"
+                    : profile.Name.Trim();
+
+                if (!Enum.IsDefined(typeof(ProfileSide), profile.Side))
+                {
+                    profile.Side = ProfileSide.Right;
+                }
+
+                profile.Items ??= new List<ProfileEntryRef>();
+                var seenItemKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var cleanedItems = new List<ProfileEntryRef>();
+
+                foreach (ProfileEntryRef item in profile.Items)
+                {
+                    if (item is null)
+                    {
+                        continue;
+                    }
+
+                    string? entryId = string.IsNullOrWhiteSpace(item.EntryId) ? null : item.EntryId.Trim();
+                    string? customPath = string.IsNullOrWhiteSpace(item.CustomPath) ? null : item.CustomPath.Trim();
+
+                    if (entryId is null && customPath is null)
+                    {
+                        continue;
+                    }
+
+                    string dedupeKey = entryId is not null
+                        ? $"id:{entryId}"
+                        : $"path:{NormalizePathKey(customPath!)}";
+
+                    if (!seenItemKeys.Add(dedupeKey))
+                    {
+                        continue;
+                    }
+
+                    cleanedItems.Add(new ProfileEntryRef
+                    {
+                        EntryId = entryId,
+                        CustomPath = customPath,
+                        DisplayName = item.DisplayName?.Trim() ?? string.Empty
+                    });
+                }
+
+                profile.Items = cleanedItems;
+            }
+
+            NormalizeSideOrder(profiles, ProfileSide.Left);
+            NormalizeSideOrder(profiles, ProfileSide.Right);
+        }
+
+        private static void NormalizeSideOrder(List<ProfileConfig> profiles, ProfileSide side)
+        {
+            List<ProfileConfig> sideProfiles = profiles
+                .Where(p => p.Side == side)
+                .OrderBy(p => p.Order)
+                .ToList();
+
+            for (int i = 0; i < sideProfiles.Count; i++)
+            {
+                sideProfiles[i].Order = i;
+            }
+        }
+
+        private static string NormalizePathKey(string rawPath)
+        {
+            try
+            {
+                return Path.GetFullPath(Environment.ExpandEnvironmentVariables(rawPath)).ToLowerInvariant();
+            }
+            catch
+            {
+                return rawPath.ToLowerInvariant();
             }
         }
     }

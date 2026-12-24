@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
+using Microsoft.Win32;
 using Xtray.Models;
 using Xtray.Native;
 
@@ -88,6 +91,18 @@ namespace Xtray.Services
             "Microsoft.SecHealthUI_"
         };
 
+        private static readonly HashSet<string> ExcludedSteamAppIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "228980" // Steamworks Common Redistributables
+        };
+
+        private static readonly Regex SteamPathRegex = new Regex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex SteamAppIdRegex = new Regex("\"appid\"\\s+\"(\\d+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex SteamNameRegex = new Regex("\"name\"\\s+\"([^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex SteamInstallDirRegex = new Regex("\"installdir\"\\s+\"([^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex SteamStateFlagsRegex = new Regex("\"StateFlags\"\\s+\"(\\d+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex Sha1HexRegex = new Regex("^[0-9a-fA-F]{40}$", RegexOptions.Compiled);
+
         private readonly AppConfig _config;
         private readonly IconService _iconService;
         private readonly SemaphoreSlim _scanLock = new SemaphoreSlim(1, 1);
@@ -140,6 +155,11 @@ namespace Xtray.Services
             if (_config.Features.IndexAppsFolder)
             {
                 AddAppsFolderEntries(results, seenIds, seenAppNames, cancellationToken);
+            }
+
+            if (_config.Features.IndexSteamGames)
+            {
+                AddSteamGameEntries(results, seenIds, seenAppNames, cancellationToken);
             }
 
             return results;
@@ -563,6 +583,276 @@ namespace Xtray.Services
             }
 
             return false;
+        }
+
+        private void AddSteamGameEntries(
+            List<AppEntry> results,
+            HashSet<string> seenIds,
+            HashSet<string> seenAppNames,
+            CancellationToken cancellationToken)
+        {
+            string? steamRoot = TryFindSteamRoot();
+            if (string.IsNullOrWhiteSpace(steamRoot))
+            {
+                return;
+            }
+
+            foreach (string libraryFolder in GetSteamLibraryFolders(steamRoot))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                string steamAppsDir = Path.Combine(libraryFolder, "steamapps");
+                if (!Directory.Exists(steamAppsDir))
+                {
+                    continue;
+                }
+
+                IEnumerable<string> manifestFiles;
+                try
+                {
+                    manifestFiles = Directory.EnumerateFiles(steamAppsDir, "appmanifest_*.acf");
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException
+                                           or DirectoryNotFoundException
+                                           or PathTooLongException
+                                           or IOException
+                                           or SecurityException)
+                {
+                    continue;
+                }
+
+                foreach (string manifestPath in manifestFiles)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    try
+                    {
+                        string content = File.ReadAllText(manifestPath, Encoding.UTF8);
+
+                        string appId = MatchGroup(SteamAppIdRegex, content);
+                        string name = MatchGroup(SteamNameRegex, content).Trim();
+                        string installDir = MatchGroup(SteamInstallDirRegex, content).Trim();
+                        string stateFlagsRaw = MatchGroup(SteamStateFlagsRegex, content);
+
+                        if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(name))
+                        {
+                            continue;
+                        }
+
+                        if (int.TryParse(stateFlagsRaw, out int stateFlags) && (stateFlags & 4) == 0)
+                        {
+                            continue;
+                        }
+
+                        if (IsExcludedSteamApp(appId, name) || seenAppNames.Contains(name))
+                        {
+                            continue;
+                        }
+
+                        string id = $"steam:{appId}";
+                        if (!seenIds.Add(id))
+                        {
+                            continue;
+                        }
+
+                        seenAppNames.Add(name);
+
+                        var aliases = new List<string>();
+                        if (!string.IsNullOrWhiteSpace(installDir) &&
+                            !installDir.Equals(name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            aliases.Add(installDir);
+                        }
+
+                        string cleanedName = name.Replace("™", string.Empty).Replace("®", string.Empty).Trim();
+                        if (!string.IsNullOrWhiteSpace(cleanedName) &&
+                            !cleanedName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            aliases.Add(cleanedName);
+                        }
+
+                        ImageSource icon = TryResolveSteamGameIcon(steamRoot, appId)
+                                           ?? _iconService.CreateSystemActionIcon("steam_game");
+
+                        results.Add(new AppEntry
+                        {
+                            Id = id,
+                            Name = name,
+                            Subtitle = "Игра Steam",
+                            ExecutablePath = $"steam://rungameid/{appId}",
+                            Arguments = string.Empty,
+                            WorkingDirectory = string.Empty,
+                            EntryType = AppEntryType.Application,
+                            SearchAliases = aliases,
+                            Icon = icon
+                        });
+                    }
+                    catch
+                    {
+                        // Ignore malformed or inaccessible appmanifest files.
+                    }
+                }
+            }
+        }
+
+        private static string? TryFindSteamRoot()
+        {
+            string?[] candidates =
+            {
+                ReadRegistryString(Registry.CurrentUser, @"Software\Valve\Steam", "SteamPath"),
+                ReadRegistryString(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+                ReadRegistryString(Registry.LocalMachine, @"SOFTWARE\Valve\Steam", "InstallPath"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam")
+            };
+
+            foreach (string? raw in candidates)
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string normalized = Path.GetFullPath(raw.Trim().Replace('/', Path.DirectorySeparatorChar));
+                    if (Directory.Exists(normalized))
+                    {
+                        return normalized;
+                    }
+                }
+                catch
+                {
+                    // Try next candidate path.
+                }
+            }
+
+            return null;
+        }
+
+        private static string? ReadRegistryString(RegistryKey root, string subKey, string valueName)
+        {
+            try
+            {
+                using RegistryKey? key = root.OpenSubKey(subKey);
+                return key?.GetValue(valueName) as string;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static IReadOnlyList<string> GetSteamLibraryFolders(string steamRoot)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var folders = new List<string>();
+
+            void TryAddFolder(string? rawPath)
+            {
+                if (string.IsNullOrWhiteSpace(rawPath))
+                {
+                    return;
+                }
+
+                try
+                {
+                    string unescaped = rawPath.Replace(@"\\", @"\").Replace('/', Path.DirectorySeparatorChar).Trim();
+                    string fullPath = Path.GetFullPath(unescaped);
+                    if (Directory.Exists(Path.Combine(fullPath, "steamapps")) && seen.Add(fullPath))
+                    {
+                        folders.Add(fullPath);
+                    }
+                }
+                catch
+                {
+                    // Skip invalid library folder paths.
+                }
+            }
+
+            TryAddFolder(steamRoot);
+
+            string vdfPath = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
+            if (File.Exists(vdfPath))
+            {
+                try
+                {
+                    string vdfContent = File.ReadAllText(vdfPath, Encoding.UTF8);
+                    foreach (Match match in SteamPathRegex.Matches(vdfContent))
+                    {
+                        if (match.Groups.Count > 1)
+                        {
+                            TryAddFolder(match.Groups[1].Value);
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore unreadable VDF files and rely on steamRoot.
+                }
+            }
+
+            return folders;
+        }
+
+        private ImageSource? TryResolveSteamGameIcon(string steamRoot, string appId)
+        {
+            string appCacheDir = Path.Combine(steamRoot, "appcache", "librarycache", appId);
+            if (Directory.Exists(appCacheDir))
+            {
+                try
+                {
+                    foreach (string jpgPath in Directory.EnumerateFiles(appCacheDir, "*.jpg"))
+                    {
+                        string hash = Path.GetFileNameWithoutExtension(jpgPath);
+                        if (!Sha1HexRegex.IsMatch(hash))
+                        {
+                            continue;
+                        }
+
+                        string icoPath = Path.Combine(steamRoot, "steam", "games", $"{hash}.ico");
+                        if (File.Exists(icoPath))
+                        {
+                            ImageSource? icoIcon = _iconService.LoadImageFileIcon(icoPath);
+                            if (icoIcon is not null)
+                            {
+                                return icoIcon;
+                            }
+                        }
+
+                        ImageSource? jpgIcon = _iconService.LoadImageFileIcon(jpgPath);
+                        if (jpgIcon is not null)
+                        {
+                            return jpgIcon;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Fall through to legacy icon path.
+                }
+            }
+
+            string legacyIconPath = Path.Combine(steamRoot, "appcache", "librarycache", $"{appId}_icon.jpg");
+            return _iconService.LoadImageFileIcon(legacyIconPath);
+        }
+
+        private static bool IsExcludedSteamApp(string appId, string name)
+        {
+            if (ExcludedSteamAppIds.Contains(appId))
+            {
+                return true;
+            }
+
+            return name.StartsWith("Proton ", StringComparison.OrdinalIgnoreCase) ||
+                   name.StartsWith("Steam Linux Runtime", StringComparison.OrdinalIgnoreCase) ||
+                   name.Contains("Redistributables", StringComparison.OrdinalIgnoreCase) ||
+                   name.Contains("Dedicated Server", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string MatchGroup(Regex regex, string input)
+        {
+            Match match = regex.Match(input);
+            return match.Success && match.Groups.Count > 1 ? match.Groups[1].Value : string.Empty;
         }
 
         private static bool IsExcludedSystemOrNoiseEntry(string name, string? resolvedTarget, bool isFromStartMenu)

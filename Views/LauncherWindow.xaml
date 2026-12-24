@@ -164,10 +164,70 @@
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                        <Condition Binding="{Binding DataContext.IsBaseProfileActive, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
                     <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
+                </MultiDataTrigger>
             </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ProfileDotButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="{Binding Name}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="ActiveRing"
+                                     Width="13"
+                                     Height="13"
+                                     Fill="#2E60CDFF"
+                                     Opacity="0"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     IsHitTestVisible="False"/>
+                            <Ellipse x:Name="DotCircle"
+                                     Width="6.5"
+                                     Height="6.5"
+                                     Fill="#52525A"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsBase}" Value="True">
+                                <Setter Property="Width" Value="20"/>
+                                <Setter Property="Height" Value="18"/>
+                                <Setter Property="Margin" Value="3,0"/>
+                                <Setter TargetName="ActiveRing" Property="Width" Value="15"/>
+                                <Setter TargetName="ActiveRing" Property="Height" Value="15"/>
+                                <Setter TargetName="DotCircle" Property="Width" Value="9"/>
+                                <Setter TargetName="DotCircle" Property="Height" Value="9"/>
+                                <Setter TargetName="DotCircle" Property="Fill" Value="#5E6875"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding IsActive}" Value="False"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="DotCircle" Property="Fill" Value="#8E8E98"/>
+                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                <Setter TargetName="DotCircle" Property="Fill" Value="#60CDFF"/>
+                                <Setter TargetName="ActiveRing" Property="Opacity" Value="1"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -209,7 +269,7 @@
                       Data="M 11,3 A 8,8 0 1,0 11,19 A 8,8 0 1,0 11,3 Z M 16.8,16.8 L 21.5,21.5"/>
 
                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Поиск приложений и системных команд..."
+                    <TextBlock Text="{Binding SearchPlaceholder}"
                                FontFamily="Segoe UI Variable Text, Segoe UI"
                                FontSize="18"
                                Foreground="#6E6E6E"
@@ -297,15 +357,98 @@
                 </Button>
             </Grid>
 
+            <!-- Stationary profile pagination dots (Base dot pinned dead-center) -->
+            <Grid Margin="18,0,18,7"
+                  Visibility="{Binding HasCustomProfiles, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <ItemsControl Grid.Column="0"
+                              ItemsSource="{Binding LeftProfileDots}"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Center"
+                              Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Tag="{Binding Id}"
+                                    Style="{StaticResource ProfileDotButtonStyle}"
+                                    Click="ProfileTabButton_Click"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button Grid.Column="1"
+                        DataContext="{Binding BaseProfileDot}"
+                        Tag="{Binding Id}"
+                        Style="{StaticResource ProfileDotButtonStyle}"
+                        Click="ProfileTabButton_Click"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"/>
+
+                <ItemsControl Grid.Column="2"
+                              ItemsSource="{Binding RightProfileDots}"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Center"
+                              Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Tag="{Binding Id}"
+                                    Style="{StaticResource ProfileDotButtonStyle}"
+                                    Click="ProfileTabButton_Click"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+
             <!-- Divider -->
             <Border Height="1"
                     Background="#2D2D2D"
                     Visibility="{Binding ShowDivider, Converter={StaticResource BoolToVisibility}}"/>
 
-            <!-- Results list -->
-            <Grid x:Name="ResultsContainer"
-                  Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}"
+            <!-- Gallery viewport for horizontal profile transitions -->
+            <Grid x:Name="GalleryViewport"
+                  Visibility="{Binding ShowGalleryArea, Converter={StaticResource BoolToVisibility}}"
                   ClipToBounds="True">
+                <!-- Outgoing profile snapshot inside zero-size Canvas so it never affects layout height -->
+                <Canvas IsHitTestVisible="False"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Width="0"
+                        Height="0">
+                    <Image x:Name="OutgoingSnapshot"
+                           Visibility="Collapsed"
+                           IsHitTestVisible="False"
+                           Stretch="None">
+                        <Image.RenderTransform>
+                            <TranslateTransform x:Name="OutgoingTranslate" X="0"/>
+                        </Image.RenderTransform>
+                    </Image>
+                </Canvas>
+
+                <!-- Active profile content host (top-anchored so height transitions stay crisp) -->
+                <Grid x:Name="ResultsContentHost"
+                      VerticalAlignment="Top">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="IncomingTranslate" X="0"/>
+                    </Grid.RenderTransform>
+
+                    <!-- Results list -->
+                    <Grid x:Name="ResultsContainer"
+                          Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}"
+                          ClipToBounds="True">
                 <ListBox x:Name="ResultsList"
                          ItemsSource="{Binding Results}"
                          SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
@@ -434,16 +577,20 @@
                         </TransformGroup>
                     </Border.RenderTransform>
                 </Border>
-            </Grid>
+                    </Grid>
 
-            <!-- Empty state -->
-            <TextBlock Text="Ничего не найдено"
-                       Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}"
-                       FontFamily="Segoe UI Variable Text, Segoe UI"
-                       FontSize="14"
-                       Foreground="#7A7A7A"
-                       HorizontalAlignment="Center"
-                       Padding="0,20,0,20"/>
+                    <!-- Empty state -->
+                    <TextBlock Text="{Binding EmptyStateText}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                               FontSize="14"
+                               Foreground="#7A7A7A"
+                               HorizontalAlignment="Center"
+                               Padding="24,20,24,20"/>
+                </Grid>
+            </Grid>
 
             <!-- Footer status bar -->
             <Border Background="{Binding FooterBackgroundBrush}"
@@ -467,7 +614,7 @@
 
                     <TextBlock Grid.Column="1"
                                Margin="16,0,0,0"
-                               Text="↑↓ навигация  •  Enter запуск  •  Esc скрыть"
+                               Text="{Binding FooterShortcutsHint}"
                                FontFamily="Segoe UI Variable Text, Segoe UI"
                                FontSize="11.5"
                                Foreground="#6E6E6E"

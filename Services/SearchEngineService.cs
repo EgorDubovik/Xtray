@@ -34,7 +34,9 @@ namespace Xtray.Services
             string? query,
             IReadOnlyList<AppEntry> entries,
             int? maxResults = null,
-            bool includeHiddenInSearch = true)
+            bool includeHiddenInSearch = true,
+            bool ignoreHidden = false,
+            bool preserveOrder = false)
         {
             if (entries is null || entries.Count == 0 || maxResults is <= 0)
             {
@@ -44,7 +46,7 @@ namespace Xtray.Services
             string trimmed = (query ?? string.Empty).Trim();
             if (trimmed.Length == 0)
             {
-                return GetTopUsedEntries(entries, maxResults);
+                return GetTopUsedEntries(entries, maxResults, ignoreHidden, preserveOrder);
             }
 
             string normalizedQuery = trimmed.ToLowerInvariant();
@@ -67,10 +69,11 @@ namespace Xtray.Services
             }
 
             DateTime now = DateTime.Now;
-            var matches = new List<SearchResultItem>();
+            var matches = new List<(SearchResultItem Item, int OriginalIndex)>();
 
-            foreach (AppEntry entry in entries)
+            for (int index = 0; index < entries.Count; index++)
             {
+                AppEntry entry = entries[index];
                 double bestMatchScore = ScoreEntry(entry, queryVariants);
                 if (bestMatchScore <= 0)
                 {
@@ -82,21 +85,28 @@ namespace Xtray.Services
                 DateTime? lastUsed = stat?.LastUsed;
                 bool isHidden = stat?.IsHidden ?? false;
 
-                if (!includeHiddenInSearch && isHidden)
+                if (!ignoreHidden && !includeHiddenInSearch && isHidden)
                 {
                     continue;
                 }
 
-                double usageBonus = ComputeUsageBonus(launchCount, lastUsed, now);
-                double totalScore = bestMatchScore + usageBonus;
+                double totalScore = preserveOrder
+                    ? bestMatchScore
+                    : bestMatchScore + ComputeUsageBonus(launchCount, lastUsed, now);
 
-                matches.Add(new SearchResultItem(entry, totalScore, launchCount, lastUsed, isHidden));
+                matches.Add((new SearchResultItem(entry, totalScore, launchCount, lastUsed, ignoreHidden ? false : isHidden), index));
             }
 
-            IEnumerable<SearchResultItem> ordered = matches
-                .OrderByDescending(m => m.Score)
-                .ThenByDescending(m => m.LaunchCount)
-                .ThenBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase);
+            IEnumerable<SearchResultItem> ordered = preserveOrder
+                ? matches
+                    .OrderByDescending(m => m.Item.Score)
+                    .ThenBy(m => m.OriginalIndex)
+                    .Select(m => m.Item)
+                : matches
+                    .OrderByDescending(m => m.Item.Score)
+                    .ThenByDescending(m => m.Item.LaunchCount)
+                    .ThenBy(m => m.Item.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(m => m.Item);
 
             if (maxResults.HasValue)
             {
@@ -106,28 +116,37 @@ namespace Xtray.Services
             return ordered.ToList();
         }
 
-        private IReadOnlyList<SearchResultItem> GetTopUsedEntries(IReadOnlyList<AppEntry> entries, int? maxResults)
+        private IReadOnlyList<SearchResultItem> GetTopUsedEntries(
+            IReadOnlyList<AppEntry> entries,
+            int? maxResults,
+            bool ignoreHidden,
+            bool preserveOrder)
         {
-            IEnumerable<SearchResultItem> ordered = entries
+            IEnumerable<SearchResultItem> query = entries
                 .Select(entry => (Entry: entry, Stat: _statsService.GetStat(entry.Id)))
-                .Where(x => x.Stat?.IsHidden != true)
+                .Where(x => ignoreHidden || x.Stat?.IsHidden != true)
                 .Select(x =>
                 {
                     int launchCount = x.Stat?.LaunchCount ?? 0;
                     DateTime? lastUsed = x.Stat?.LastUsed;
                     return new SearchResultItem(x.Entry, launchCount, launchCount, lastUsed, isHidden: false);
-                })
-                .OrderByDescending(item => item.LaunchCount)
-                .ThenByDescending(item => item.LastUsed ?? DateTime.MinValue)
-                .ThenBy(item => item.Entry.EntryType == AppEntryType.Application ? 0 : 1)
-                .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+                });
+
+            if (!preserveOrder)
+            {
+                query = query
+                    .OrderByDescending(item => item.LaunchCount)
+                    .ThenByDescending(item => item.LastUsed ?? DateTime.MinValue)
+                    .ThenBy(item => item.Entry.EntryType == AppEntryType.Application ? 0 : 1)
+                    .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+            }
 
             if (maxResults.HasValue)
             {
-                ordered = ordered.Take(maxResults.Value);
+                query = query.Take(maxResults.Value);
             }
 
-            return ordered.ToList();
+            return query.ToList();
         }
 
         private static double ScoreEntry(AppEntry entry, List<(string Text, double WeightMultiplier)> queryVariants)

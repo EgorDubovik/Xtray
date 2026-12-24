@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -26,6 +27,10 @@ namespace Xtray
         private SettingsWindow? _settingsWindow;
         private MainViewModel? _mainViewModel;
         private ExecutionService? _executionService;
+        private AppIndexerService? _indexerService;
+        private IconService? _iconService;
+        private ProfileService? _profileService;
+        private SearchEngineService? _searchEngine;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -44,12 +49,13 @@ namespace Xtray
             _config = _configService.LoadOrCreate();
 
             var statsService = new StatsService();
-            var iconService = new IconService();
-            var searchEngine = new SearchEngineService(statsService);
+            _iconService = new IconService();
+            _searchEngine = new SearchEngineService(statsService);
             _executionService = new ExecutionService();
+            _profileService = new ProfileService(_config, _iconService);
 
-            var indexerService = new AppIndexerService(_config, iconService);
-            _mainViewModel = new MainViewModel(indexerService, searchEngine, statsService, _executionService, _config);
+            _indexerService = new AppIndexerService(_config, _iconService);
+            _mainViewModel = new MainViewModel(_indexerService, _searchEngine, statsService, _executionService, _profileService, _config);
 
             _launcherWindow = new LauncherWindow(_mainViewModel);
 
@@ -224,7 +230,7 @@ namespace Xtray
 
         private void OpenSettings()
         {
-            if (_config is null || _configService is null || _mainViewModel is null)
+            if (_config is null || _configService is null || _mainViewModel is null || _indexerService is null || _profileService is null || _searchEngine is null)
             {
                 return;
             }
@@ -245,8 +251,16 @@ namespace Xtray
                 _launcherWindow.HideLauncher();
             }
 
+            IReadOnlyList<AppEntry> basePreviewEntries = _searchEngine
+                .Search(string.Empty, _indexerService.Entries, maxResults: 4)
+                .Select(r => r.Entry)
+                .ToList();
+
             var settingsViewModel = new SettingsViewModel(
                 _config,
+                _indexerService.Entries,
+                basePreviewEntries,
+                _profileService,
                 onLiveAppearanceChanged: () =>
                 {
                     _mainViewModel.RefreshAppearance();
@@ -255,6 +269,7 @@ namespace Xtray
                 onSaved: (hotkeysChanged, reindexNeeded) =>
                 {
                     _configService.Save(_config);
+                    _mainViewModel.RefreshProfiles(resetToBase: true);
                     _mainViewModel.RefreshAppearance();
 
                     if (hotkeysChanged)
